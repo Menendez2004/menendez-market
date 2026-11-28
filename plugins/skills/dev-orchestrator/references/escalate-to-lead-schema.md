@@ -31,9 +31,11 @@ session relays its question to the Orchestrator, which asks it directly.
 
 - **Orchestrator (Level 0)**: asks in the Lead's main session, directly
   (on Claude Code, `AskUserQuestion`; see below).
-- **Planner Agent (Level 1)**: returns its open questions in its reply.
-  The Orchestrator asks them before saving or showing the plan, and only
-  the answers go into the plan file.
+- **Planner Agent (Level 1)**: returns decisions with 2-4 options each,
+  never bare questions. The Orchestrator asks them all in one
+  `AskUserQuestion` call, and only the answers go into the plan file.
+- **Round-table panelists (Level 1)**: never ask. Their verdicts become
+  `AskUserQuestion` choices for the Lead (`references/round-table.md`).
 - **Task Agent (Level 1, terminal or inline)**: never asks in its own
   session. It writes `Status: Blocked` plus the JSON payload to its result
   file and stops (a terminal session then closes by itself). The

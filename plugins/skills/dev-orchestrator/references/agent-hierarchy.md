@@ -5,9 +5,10 @@
 | Level | Agent | How it is created | Lifetime |
 | --- | --- | --- | --- |
 | 0 | Orchestrator Hub | The Lead's main session | Whole task |
-| 1 | Planner Agent | Orchestrator calls the inline `Agent` tool (`dev-orchestrator:orch-planner`), only when no plan is given | One plan draft |
+| 1 | Planner Agent | Orchestrator calls the inline `Agent` tool (`dev-orchestrator:orch-planner`), only when no plan is given | One plan draft (or one revision after the round table) |
+| 1 | Round-table panelist (x4) | Orchestrator calls the inline `Agent` tool (`dev-orchestrator:orch-panelist`), after the Lead's decisions | One round of review |
 | 1 | Task Agent | Orchestrator opens a new terminal and starts a full CLI session (`claude`) in it | One plan step |
-| 2 | Research Sub-agent | A Task Agent calls the inline `Agent` tool | One question |
+| 2 | Research Sub-agent / Scout | A Task Agent calls the inline `Agent` tool (`orch-researcher` or `orch-scout`) | One question |
 
 Maximum depth is **2**. There is no Level 3: a Research Sub-agent cannot
 create anything, and a Task Agent cannot create another Task Agent or open a
@@ -56,17 +57,29 @@ Level 1, with exactly the same read-only, no-spawn restrictions).
 - Runs on Opus through the plugin's `orch-planner` agent (read-only tools,
   so it behaves as plan mode). Never pass a `model` parameter.
 - Uses graphify first when available, reads only what it needs, and returns
-  numbered steps with `Writes`/`Reads`/`Needs`, hotspots, open questions for
-  the Lead (with options and a recommendation) and evidence.
+  numbered steps with `Writes`/`Reads`/`Needs`, hotspots, decisions for
+  the Lead (2-4 options each, recommended first), the choices it made
+  itself, and evidence. Never open questions.
 - Never writes, never spawns, never talks to the Lead, never picks between
   two reasonable designs: the Orchestrator shows its draft and questions to
   the Lead, who approves or changes it.
 
+### Round-table panelist (Level 1)
+
+- Four ephemeral `orch-panelist` agents (Sonnet, read-only), spawned by the
+  Orchestrator in one message once the Lead has answered the plan's
+  decisions, one lens each: architecture, security/risk,
+  performance/ops, pragmatism.
+- Each returns keep/change per decision with reasons; on change, the
+  alternative path, why, and how it got there. A second round runs only
+  on disputed items. Never writes, spawns, decides or talks to the Lead.
+  Procedure: `references/round-table.md`.
+
 ### Task Agent (Level 1)
 
 - An independent, full CLI session running in its own terminal named
-  `orch-s[N]-[short-name]`, on the latest Opus (`claude --model opus`).
-  Small steps can instead run as an **inline** Task Agent in the
+  `orch-s[N]-[short-name]`, on Opus (`claude --model opus`).
+  Small steps can instead run as an **inline** Task Agent on Sonnet in the
   Orchestrator's session, with the same brief and rules but no terminal and
   no Research Sub-agents (`references/terminal-launch.md` section 6).
 - Starts from the research already in its brief and in
@@ -90,7 +103,8 @@ Level 1, with exactly the same read-only, no-spawn restrictions).
 
 - Ephemeral, spawned inline by a Task Agent (or by the Orchestrator in
   single-session mode).
-- Runs on Sonnet 5 through the plugin's `orch-researcher` agent
+- Runs on Sonnet through the plugin's `orch-researcher` agent, or on Haiku
+  through `orch-scout` for narrow factual lookups
   (`references/models.md`). Never pass a `model` parameter on the `Agent`
   call.
 - **Strictly read-only**: reads files, runs searches, reads logs and docs,

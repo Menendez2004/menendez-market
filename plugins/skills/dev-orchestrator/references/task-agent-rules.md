@@ -21,8 +21,10 @@ step number and short name from your brief.
   never in your worktree.
 - Start from "Research already done" in your brief. Do not re-investigate
   what it answers. For anything it does not answer, you MAY spawn read-only
-  Research Sub-agents (subagent_type "dev-orchestrator:orch-researcher",
-  no model parameter) with one question and a scope each. Inline Task
+  agents with one question and a scope each, no model parameter:
+  `dev-orchestrator:orch-scout` (Haiku) for narrow facts (where is X, who
+  calls Y), `dev-orchestrator:orch-researcher` (Sonnet) for anything that
+  needs understanding the code. Inline Task
   Agents cannot spawn agents and use targeted reads instead.
 - If your brief's `## Code minimalism` section says ponytail is available,
   load it before writing any code: invoke the skill by the name given, or

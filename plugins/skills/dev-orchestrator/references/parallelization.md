@@ -23,8 +23,10 @@ The Orchestrator runs this research itself, before the mandatory pause, in
 both modes. It uses the graph from `references/graphify.md` section 0 when
 there is one.
 
-**Research all steps at once.** Launch one Research Sub-agent per step (or
-per group of up to 3 small steps), all in a **single message** with several
+**Research all steps at once.** Launch one reader per step (or per group
+of up to 3 small steps): `orch-scout` (Haiku) for steps that look small
+(at most 2 likely files, no hotspot), `orch-researcher` (Sonnet) for the
+rest or when a scout replies `needs-researcher`. All in a **single message** with several
 `Agent` calls, so they run in parallel instead of one after another. Each
 brief asks for that step's Writes, Reads, Needs and hotspots, plus the key
 files and symbols (`path:line`) its Task Agent will need. Mapping the
@@ -126,7 +128,7 @@ Step 4 starts as soon as step 3 is done, even if step 1 is still running.
 ## 4. Show it to the Lead in the mandatory pause
 
 Show the preview, then ask the mandatory question verbatim (unless the
-Lead's request already named the mode, see `SKILL.md` step 5). If the Lead
+Lead's request already named the mode, see `SKILL.md` step 6). If the Lead
 chooses multi-agent, the launch rule with this dependency map is the
 schedule; the Lead may instead ask for strictly sequential execution
 (cap 1), change the cap, or add ordering constraints.

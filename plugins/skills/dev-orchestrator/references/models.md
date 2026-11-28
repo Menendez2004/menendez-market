@@ -1,60 +1,46 @@
 # Model per role
 
-Each role runs on the model that fits its work, so the expensive model is
-spent only where decisions are made.
+The strongest model goes only where decisions and non-trivial code are
+made; quick, factual work goes to the fastest one. Every pinned model uses
+an alias (`opus`, `sonnet`, `haiku`), so the skill always follows the
+latest release of each family without editing it (in November 2026:
+Opus 5.5, Sonnet 5.5, Haiku 5.5).
 
-| Role | Model | How it is set |
-| --- | --- | --- |
-| Planning (Planner Agent, Level 1) | Opus (`opus` alias) | The plugin's `orch-planner` agent, whose definition sets `model: opus` and read-only tools. |
-| Orchestrator (Level 0) | latest Opus (`opus` alias) | `claude --model opus` or `/model opus`. It executes the steps itself in single-session mode, so it runs on the execution model. |
-| Execution (Task Agents, Level 1) | latest Opus (`opus` alias) | `claude --model opus` in each Task Agent's launch command. |
-| Inline Task Agents (small steps) | latest Opus (`opus` alias) | `model: "opus"` on the `Agent` call. |
-| Research Sub-agents (Level 2) | Sonnet 5 (`claude-sonnet-5-5`) | The plugin's `orch-researcher` agent, whose definition sets `model: claude-sonnet-5-5`. |
+| Role | Model | Why | How it is set |
+| --- | --- | --- | --- |
+| Orchestrator (Level 0) | `opus` | Triage, synthesis of the round table, integration, and the steps themselves in single-session mode | `claude --model opus` or `/model opus` |
+| Planner Agent | `opus` | The plan and its decisions drive everything after | `orch-planner` definition |
+| Round-table panelists (x4) | `sonnet` | Four parallel reviews from one lens each; the diversity comes from the lenses, the synthesis from Opus | `orch-panelist` definition |
+| Task Agent, terminal step | `opus` | Non-trivial code across several files | `--model opus` in the launch command |
+| Task Agent, inline step | `sonnet` | Small steps: at most 2 known files, no hotspot | `model: "sonnet"` on the `Agent` call |
+| Research Sub-agent | `sonnet` | Questions that need understanding code: footprints, impact, risks | `orch-researcher` definition |
+| Scout | `haiku` | Narrow facts: where is X, who calls Y, files of a small step, check commands | `orch-scout` definition |
 
-## Planner Agent: Opus
+## Which reader to use
 
-Planning always goes to a dedicated agent on the latest Opus. A plan-mode
-setting cannot be given to an agent, so the planner pins `model: opus` and
-gets only read-only tools (`Read`, `Grep`, `Glob`, `Bash`), which is what
-plan mode guarantees.
+- **Scout (`orch-scout`, Haiku)** when the answer is a fact you could find
+  with a couple of searches: a symbol's location, its callers, the files a
+  small step touches, the project's lint/build commands. If it replies
+  `needs-researcher`, ask a Research Sub-agent instead.
+- **Research Sub-agent (`orch-researcher`, Sonnet)** when the answer needs
+  understanding: how a flow works, what a change breaks, a step's footprint
+  when it may touch a hotspot or more than 2 files.
+- Never use either for design choices: those are decisions for the Lead.
 
-Spawn it with `subagent_type: "dev-orchestrator:orch-planner"` and **no**
-`model` parameter, whether or not the session is in plan mode (the `Agent`
-tool works in plan mode). Do not run the Orchestrator session on
-`opusplan`: outside plan mode it falls back to Sonnet, and the Orchestrator
-executes steps itself in single-session mode. If the session is not on
-Opus when execution starts, ask the Lead once to switch (`/model opus`).
+## Spawning rules
 
-If that agent type is not available (the skill was copied without the
-plugin), use `subagent_type: "Plan"` with `model: "opus"` and note it in
-the scratchpad's `## Environment`.
-
-## Task Agents: latest Opus
-
-The launch command in `references/terminal-launch.md` pins every Task Agent
-to `--model opus`, which resolves to the latest Opus. Do not use a
-dated model ID here: the alias keeps Task Agents current without editing
-the skill.
-
-## Research Sub-agents: Sonnet 5
-
-The inline `Agent` tool only accepts model aliases, so a specific model such
-as Sonnet 5 is pinned in an agent definition instead. The plugin ships
-`agents/orch-researcher.md` with `model: claude-sonnet-5-5` and read-only
-tools (`Read`, `Grep`, `Glob`, `Bash`). Spawn Research Sub-agents with
-`subagent_type: "dev-orchestrator:orch-researcher"` and **no** `model`
-parameter, because a per-call `model` overrides the definition.
-
-If that agent type is not available (the skill was copied without the
-plugin), use `subagent_type: "Explore"` with `model: "sonnet"`, and note in
-the scratchpad's `## Environment` that research ran on the latest Sonnet
-instead of Sonnet 5.
-
-Inline Task Agents pass `model: "opus"` explicitly, so they run on the
-latest Opus like terminal Task Agents.
-
-## Other harnesses
-
-Where a harness cannot select models per role, run with its strongest
-configured model for planning and note in the scratchpad's
-`## Environment` which models were actually used.
+- Spawn the plugin agents (`dev-orchestrator:orch-planner`,
+  `orch-panelist`, `orch-researcher`, `orch-scout`) with **no** `model`
+  parameter: a per-call `model` overrides the definition.
+- Do not run the Orchestrator on `opusplan`: outside plan mode it falls back
+  to Sonnet, and the Orchestrator executes steps in single-session mode. If
+  the session is not on Opus when execution starts, ask the Lead once to
+  switch (`/model opus`).
+- Fallbacks when the plugin agents are missing (the skill was copied
+  without the plugin), noted in the scratchpad's `## Environment`:
+  planner -> `Plan` with `model: "opus"`; panelists and researcher ->
+  `Explore` with `model: "sonnet"` and the full instructions in the
+  prompt; scout -> `Explore` with `model: "haiku"`.
+- Other harnesses that cannot pick a model per role: use the strongest
+  configured model for planning and the round table, and record which
+  models actually ran.

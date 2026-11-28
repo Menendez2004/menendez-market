@@ -19,6 +19,8 @@ conversation memory.
   `<parent>/.<project>-orch/` (`references/worktrees.md`), never in `.dev/`.
 - Plans the Orchestrator creates are saved in `.dev/plans/`, one file per
   plan (`references/execution-modes.md` -> "Saving the plan").
+- Round-table briefs and panelist replies live in
+  `.dev/round-table/<plan-file-name>/` (`references/round-table.md`).
 - Footprint research syntheses live in `.dev/research/`, one file per step,
   written by the Orchestrator from its Research Sub-agents' replies. Each
   file starts with `Taken after: <steps Complete at that time, or "no step
@@ -80,7 +82,7 @@ after every result from the files in .dev/tasks/, never edited from memory
 
 ## Plan
 
-Source: <Lead-provided | Planner-proposed (orch-planner, Opus), approved by Lead on <date> | Orchestrator, simple task>
+Source: <Lead-provided | Planner-proposed (orch-planner, Opus), round table <run | skipped: reason>, approved by Lead on <date> | Orchestrator, simple task>
 File: <.dev/plans/<YYYY-MM-DD>-<short-name>.md, for plans the Orchestrator created | none (Lead-provided)>
 
 <The plan as a numbered list. If Lead-provided, copied verbatim -- never

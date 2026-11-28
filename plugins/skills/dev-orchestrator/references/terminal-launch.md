@@ -79,7 +79,7 @@ several paths and would swallow a prompt placed after it. With worktrees
 off, `DIR="$ROOT"` and `--add-dir` is not needed.
 
 `--model opus` runs the Task Agent on the latest Opus. Its Research
-Sub-agents get Sonnet 5 from their own agent definition
+Sub-agents and scouts get Sonnet and Haiku from their own agent definitions
 (`references/models.md`), so nothing else goes on the command line.
 
 | Terminal | Command |
@@ -235,7 +235,8 @@ dominates a small step. A step the dependency map marks **inline**
 - The Orchestrator creates the step's worktree like for any other step
   (`references/worktrees.md` section 4), writes the same brief file and
   starts the Task Agent with the inline `Agent` tool (a general-purpose
-  type that can edit), `model: "opus"`, `run_in_background: true`, no
+  type that can edit), `model: "sonnet"` (small steps do not need Opus;
+  `references/models.md`), `run_in_background: true`, no
   `isolation` parameter (the Orchestrator's own worktree replaces it), and
   a prompt of "Read <absolute brief path> and execute it exactly as
   written. Work only inside <worktree path>. Reply only with

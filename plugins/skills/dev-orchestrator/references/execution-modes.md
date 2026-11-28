@@ -54,18 +54,21 @@ Two options -- pick the one that fits, or offer both to the Lead:
   `dev-orchestrator:orch-planner` with the inline `Agent` tool and no
   `model` parameter. It runs on Opus with read-only tools (so it behaves as
   plan mode), uses graphify first when available, and returns a
-  numbered plan with per-step `Writes`/`Reads`/`Needs`, hotspots, and open
-  questions for the Lead. The Orchestrator never drafts the plan itself. In
+  numbered plan with per-step `Writes`/`Reads`/`Needs`, hotspots, decisions
+  for the Lead (each with 2-4 options, recommended first) and the choices
+  it made itself. The Orchestrator never drafts the plan itself. In
   other harnesses, use the strongest configured model and note which one
   produced the plan (`references/models.md`).
 - **Request the plan from the Lead** via `escalate_to_lead`
   (`reason: ambiguous_requirement`), e.g. when the task is too open-ended to
   plan responsibly.
 
-An Orchestrator-proposed plan is a draft until the Lead approves it. Record
-`Source: Planner-proposed (orch-planner, Opus), approved by Lead on <date>`.
+The Orchestrator asks every decision with `AskUserQuestion`, then runs the
+round table on the answered decisions (`references/round-table.md`). The
+plan is a draft until the Lead approves it after the round table. Record
+`Source: Planner-proposed (orch-planner, Opus), round table <run | skipped: reason>, approved by Lead on <date>`.
 The Planner's `Writes`/`Reads`/`Needs` lines are a starting point for the
-dependency map (step 4), still confirmed by research before scheduling.
+dependency map (`SKILL.md` step 5), still confirmed by research before scheduling.
 
 Each plan step should be describable in one or two sentences, because that is
 what one Task Agent receives.
@@ -92,7 +95,7 @@ for a simple task) is saved as its own file:
 # Plan: <short task title>
 
 - Source: <Planner-proposed (orch-planner, Opus) | Orchestrator, simple task>
-- Status: <draft | approved by Lead on <YYYY-MM-DD> | superseded>
+- Status: <draft | in round table | approved by Lead on <YYYY-MM-DD> | superseded>
 - Created: <YYYY-MM-DD HH:MM>
 - Updated: <YYYY-MM-DD HH:MM>
 - Scratchpad: .dev/orchestrator.md
@@ -108,12 +111,19 @@ for a simple task) is saved as its own file:
 
 ## Lead decisions
 
-- <question the Orchestrator asked the Lead> -> <the Lead's answer>  (or "none")
+- D1 <question the Orchestrator asked the Lead> -> <the Lead's answer>  (or "none")
+- D1 after round table -> <kept | adopted: <path>>
+
+## Round table
+
+<Written by the Orchestrator after the panel (`references/round-table.md`
+section 5), or "Skipped: <reason>".>
 ```
 
-A saved plan never has an "Open questions" section: the Orchestrator asks
-the Planner's open questions to the Lead in the main session before saving
-or showing the plan (`SKILL.md` step 3), and only the answers land here.
+A saved plan never has an "Open questions" section, `TBD` or an unanswered
+question: the Planner returns decisions with options, the Orchestrator asks
+them in the main session (`SKILL.md` step 3), and only the answers land
+here (`rules/critical-decisions-as-options.md`).
 
 The scratchpad's `## Plan` section holds the same numbered steps plus a
 `File: .dev/plans/<file>` line, so a resumed session can find it.
@@ -121,7 +131,7 @@ The scratchpad's `## Plan` section holds the same numbered steps plus a
 ## 4. Execution-mode routing
 
 After intake/planning the Orchestrator always asks the mandatory question
-(`SKILL.md` step 5), after showing the dependency map
+(`SKILL.md` step 6), after showing the dependency map
 (`references/parallelization.md`). Never infer the answer from the task's size.
 The only exception is a request that already names the mode explicitly
 ("multi-agent, max 3"): then the Orchestrator shows the map, says it is

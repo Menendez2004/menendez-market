@@ -11,7 +11,7 @@ requirement and is never installed by an agent.
 
 Research Sub-agents are read-only, so they can never build a graph. Without
 this step, a project that has the graphify CLI but no graph never benefits
-from it. So, before the footprint research (`SKILL.md` step 4), the
+from it. So, before the footprint research (`SKILL.md` step 5), the
 Orchestrator checks once:
 
 - `graphify-out/` exists -> use it; record `graphify: existing graph`.

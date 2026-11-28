@@ -14,7 +14,7 @@ to load it.
 
 ## 0. Availability check (Orchestrator, once per task)
 
-Before the footprint research (`SKILL.md` step 4), together with the
+Before the footprint research (`SKILL.md` step 5), together with the
 graphify check, the Orchestrator checks in order and stops at the first hit:
 
 1. **Skill in the harness**: a `ponytail` skill (e.g. `ponytail` or
