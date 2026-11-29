@@ -78,11 +78,8 @@ PLAN_INTENT = re.compile(
 )
 
 # A plan the Lead wrote: "Plan:", "here is the plan:", "the plan to fix X:"
-# or "our plan for Q1:", followed by a step, a list marker or a line break.
-# "to"/"para" state an intent, so they route as they are; "for"/"de" are
-# also how product content reads ("the plan for premium users: - CSV
-# export", "El plan de presupuesto: - comida 200"), so with those at least
-# one item must start with a work verb...
+# or "our plan for Q1:", followed by a step, a list marker or a line break
+# (see has_plan_header for when it counts)...
 LEAD_PLAN_HEADER = re.compile(
     r"(?:^|[.!\n]\s*)(?:(?:here'?s|here\s+is|this\s+is|este\s+es|aqui\s+esta)\s+)?"
     r"(?:(?:the|my|our|el|mi|nuestro)\s+)?plan(?:\s+(to|for|para|de)\b[^:\n]{0,80})?"
@@ -95,7 +92,10 @@ _INLINE_ITEM = re.compile(r"\s+(?=\d+[.)]\s)")
 # ...or a list of steps: numbered or checkbox lines, at least two of them
 # starting with a work verb. Bug lists ("1. total shows NaN") and build
 # output ("1) src/a.ts") do not.
-LIST_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*]\s*\[[ xX]\])\s+(\S[^\n]*)", re.MULTILINE)
+LIST_ITEM = re.compile(
+    r"^\s*(?:\d+[.)]|[-*]\s*\[[ xX]\]|(?:step|paso)\s+\d+\s*[:.)-])\s+(\S[^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
+)
 STEP_VERB = re.compile(
     r"(?:add|create|implement|migrate|build|write|update|refactor|move|rename|remove"
     r"|delete|replace|extract|introduce|wire|set\s+up|setup|configure|integrate|define"
@@ -137,30 +137,52 @@ _REPORT_LABEL = re.compile(
     re.IGNORECASE,
 )
 
-def starts_with_verb(item: str) -> bool:
-    item = _MARKUP.sub("", item).strip()
-    if STEP_VERB.match(item):
-        return True
+# Words a feature or pricing list starts with ("support CSV export",
+# "enable dark mode", "incluye 3 usuarios"). Under a plan header they do
+# not make the list a dev plan.
+FEATURE_VERB = re.compile(
+    r"(?:support|supports|enable|enables|include|includes|allow|allows|offer|offers|provide|provides"
+    r"|get|gets|unlock|unlocks|soporta|soportar|habilita|habilitar|incluye|incluir|permite|permitir"
+    r"|ofrece|ofrecer|da|dar|desbloquea|desbloquear)\b",
+    re.IGNORECASE,
+)
+# "Step 1: add ...", "Paso 2 - crea ..." before the verb.
+_STEP_NUMBER = re.compile(r"^(?:step|paso)\s+\d+\s*[:.)-]?\s*", re.IGNORECASE)
+
+
+def starts_with_verb(item: str, features_count: bool = True) -> bool:
+    item = _STEP_NUMBER.sub("", _MARKUP.sub("", item).strip())
     scope = _SCOPE.match(item)
-    return bool(scope) and not _REPORT_LABEL.match(scope.group(1).strip()) and (
-        STEP_VERB.match(item[scope.end():]) is not None
-    )
+    if not STEP_VERB.match(item) and scope and not _REPORT_LABEL.match(scope.group(1).strip()):
+        item = item[scope.end():]
+    return STEP_VERB.match(item) is not None and (features_count or FEATURE_VERB.match(item) is None)
 
 
 def is_step_list(text: str) -> bool:
     if FIX_START.match(text) or ERROR_MARKERS.search(text):
         return False
     items = LIST_ITEM.findall(text)
-    return len(items) >= 2 and sum(starts_with_verb(item) for item in items) >= 2
+    # Two steps with a work verb, and not only feature words ("1. support
+    # offline mode 2. support CSV export" is a feature list).
+    return (
+        len(items) >= 2
+        and sum(starts_with_verb(item) for item in items) >= 2
+        and any(starts_with_verb(item, features_count=False) for item in items)
+    )
 
 
 def has_plan_header(text: str) -> bool:
+    # "plan to/para ...:" states an intent and routes as it is. A bare
+    # "Plan:" or "plan for/de ...:" is also how budgets, pricing and feature
+    # lists read, so at least one step after it must start with a work verb
+    # that is not a feature word. Without list markers, its lines are the
+    # steps ("Plan:\nadd the schema, then the route").
     for header in LEAD_PLAN_HEADER.finditer(text):
-        qualifier = (header.group(1) or "").lower()
-        if qualifier not in ("for", "de"):
+        if (header.group(1) or "").lower() in ("to", "para"):
             return True
         rest = _INLINE_ITEM.sub("\n", text[header.end():])
-        if any(starts_with_verb(item) for item in _ANY_ITEM.findall(rest)):
+        steps = _ANY_ITEM.findall(rest) or [line for line in rest.splitlines() if line.strip()]
+        if any(starts_with_verb(step, features_count=False) for step in steps):
             return True
     return False
 
