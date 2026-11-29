@@ -140,8 +140,13 @@ class BugReportsVsFixPlans(unittest.TestCase):
         "Here is the plan to fix the offline bug:\n1. add a sync queue\n2. update the Dexie schema",
         "el sync falla, hay que:\n1. agrega reintentos\n2. crea un indice",
         "the offline bug: we need to\n1. add a sync queue\n2. migrate the Dexie schema",
-        # A plan header routes even when its steps do not start with a verb.
-        "The plan for the offline bug:\n1. sync queue\n2. Dexie schema v3",
+        # "plan to/para ...:" routes even when no step starts with a verb...
+        "The plan to fix the offline bug:\n1. sync queue\n2. Dexie schema v3",
+        "Plan para el bug offline:\n1. cola de sync\n2. esquema Dexie v3",
+        # ...and "plan for/de ...:" once one step does.
+        "The plan for the offline bug:\n1. add a sync queue\n2. Dexie schema v3",
+        "Our plan for Q1: 1. ship webhooks 2. CSV export",
+        "El plan de Q1:\n- lanzar webhooks\n- exportar CSV",
         "Plan:\n1. add retry\n2. fix crash on sync",
     ]
 
@@ -154,6 +159,23 @@ class BugReportsVsFixPlans(unittest.TestCase):
         for prompt in self.FIX_PLANS:
             with self.subTest(prompt=prompt):
                 self.assertTrue(route.should_route(prompt, False))
+
+
+class ProductPlansVsDevPlans(unittest.TestCase):
+    """A product or pricing plan is content, not a dev plan."""
+
+    PRODUCT_PLANS = [
+        "the plan for premium users:\n- 50 tx per month\n- CSV export",
+        "El plan de presupuesto:\n- comida 200\n- transporte 80",
+        "The plan for the offline bug:\n1. sync queue\n2. Dexie schema v3",
+        "the premium plan: $10 per month",
+        "el plan premium: incluye 3 usuarios",
+    ]
+
+    def test_product_plans_do_not_route(self):
+        for prompt in self.PRODUCT_PLANS:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(route.should_route(prompt, False))
 
 
 class RouteSessionState(unittest.TestCase):

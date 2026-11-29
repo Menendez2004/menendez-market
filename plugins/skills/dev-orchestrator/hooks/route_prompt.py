@@ -77,14 +77,21 @@ PLAN_INTENT = re.compile(
     re.IGNORECASE | re.VERBOSE,
 )
 
-# A plan the Lead wrote: "Plan:", "here is the plan:" or "the plan to fix
-# X:" followed by a step, a list marker or a line break...
+# A plan the Lead wrote: "Plan:", "here is the plan:", "the plan to fix X:"
+# or "our plan for Q1:", followed by a step, a list marker or a line break.
+# "to"/"para" state an intent, so they route as they are; "for"/"de" are
+# also how product content reads ("the plan for premium users: - CSV
+# export", "El plan de presupuesto: - comida 200"), so with those at least
+# one item must start with a work verb...
 LEAD_PLAN_HEADER = re.compile(
     r"(?:^|[.!\n]\s*)(?:(?:here'?s|here\s+is|this\s+is|este\s+es|aqui\s+esta)\s+)?"
-    r"(?:(?:the|my|our|el|mi|nuestro)\s+)?plan(?:\s+(?:to|for|para|de)\b[^:\n]{0,80})?"
-    r"\s*:\s*(?:$|\n|\d+[.)]\s|[-*]\s|paso\s+1|step\s+1)",
+    r"(?:(?:the|my|our|el|mi|nuestro)\s+)?plan(?:\s+(to|for|para|de)\b[^:\n]{0,80})?"
+    r"\s*:\s*(?=$|\n|\d+[.)]\s|[-*]\s|paso\s+1|step\s+1)",
     re.IGNORECASE | re.MULTILINE,
 )
+# Any list item after a header, bullets included; inline "1. a 2. b" too.
+_ANY_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*](?:\s*\[[ xX]\])?)\s+(\S[^\n]*)", re.MULTILINE)
+_INLINE_ITEM = re.compile(r"\s+(?=\d+[.)]\s)")
 # ...or a list of steps: numbered or checkbox lines, at least two of them
 # starting with a work verb. Bug lists ("1. total shows NaN") and build
 # output ("1) src/a.ts") do not.
@@ -93,13 +100,14 @@ STEP_VERB = re.compile(
     r"(?:add|create|implement|migrate|build|write|update|refactor|move|rename|remove"
     r"|delete|replace|extract|introduce|wire|set\s+up|setup|configure|integrate|define"
     r"|expose|split|convert|port|generate|deprecate|drop|install|upgrade|document"
-    r"|connect|hook\s+up|design|scaffold|seed|enable|support"
+    r"|connect|hook\s+up|design|scaffold|seed|enable|support|ship|launch|release|roll\s+out"
     r"|agrega|agregar|anade|anadir|crea|crear|implementa|implementar|migra|migrar"
     r"|mueve|mover|renombra|renombrar|elimina|eliminar|borra|borrar|reemplaza"
     r"|reemplazar|extrae|extraer|configura|configurar|integra|integrar|define|definir"
     r"|actualiza|actualizar|refactoriza|refactorizar|conecta|conectar|genera|generar"
     r"|escribe|escribir|instala|instalar|documenta|documentar|divide|dividir"
-    r"|convierte|convertir|disena|disenar|habilita|habilitar)\b",
+    r"|convierte|convertir|disena|disenar|habilita|habilitar|lanza|lanzar|publica|publicar"
+    r"|entrega|entregar|saca|sacar)\b",
     re.IGNORECASE,
 )
 # A list is not a plan when the prompt starts by asking to fix or debug
@@ -146,8 +154,19 @@ def is_step_list(text: str) -> bool:
     return len(items) >= 2 and sum(starts_with_verb(item) for item in items) >= 2
 
 
+def has_plan_header(text: str) -> bool:
+    for header in LEAD_PLAN_HEADER.finditer(text):
+        qualifier = (header.group(1) or "").lower()
+        if qualifier not in ("for", "de"):
+            return True
+        rest = _INLINE_ITEM.sub("\n", text[header.end():])
+        if any(starts_with_verb(item) for item in _ANY_ITEM.findall(rest)):
+            return True
+    return False
+
+
 def is_lead_plan(text: str) -> bool:
-    return LEAD_PLAN_HEADER.search(text) is not None or is_step_list(text)
+    return has_plan_header(text) or is_step_list(text)
 
 
 # The prompt explicitly does not want a plan.
