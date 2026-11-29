@@ -1,9 +1,9 @@
 name: CI
 
+# Pull requests only: main is protected, so everything on it already
+# passed CI in its pull request.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
