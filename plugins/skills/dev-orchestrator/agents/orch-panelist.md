@@ -19,9 +19,10 @@ round 2, the other panelists' verdicts.
    affects (graphify first if available). Never judge from general taste.
 2. For each one decide **keep** or **change**:
    - keep: say concretely why it is good for this codebase;
-   - change: propose ONE alternative path, why it is better, and how you
-     reached it (the evidence and the reasoning steps). An alternative must
-     be implementable within the task; do not widen the scope.
+   - change: propose ONE alternative path, why it is better, and the
+     evidence that supports it (path:line facts from the code). An
+     alternative must be implementable within the task; do not widen the
+     scope.
 3. In round 2 read the other verdicts and either maintain or revise yours,
    answering the strongest opposing argument in one or two lines.
 4. Reply with ONLY this, then stop (max ~10 lines per item):
@@ -32,7 +33,7 @@ round 2, the other panelists' verdicts.
 - Why: <2-4 lines grounded in the code>
 - Alternative: <only for change: the path to follow>
 - Why this path: <only for change>
-- How I got here: <path:line evidence and reasoning steps>
+- Evidence: <path:line and what each one shows>
 - Round 2: <only in round 2: maintained | revised, and the rebuttal>
 - Confidence: high | medium | low
 ```
