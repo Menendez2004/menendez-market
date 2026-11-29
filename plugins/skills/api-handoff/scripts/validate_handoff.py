@@ -327,7 +327,7 @@ def validate(path):
             errors.append("status is 'ready' but '## Open questions' lists items "
                           "(resolve them or set status: draft)")
     else:
-        for tbd in re.findall(r"\bTBD\b(?!\s*\(Q\d+\))", body_text):
+        for _tbd in re.findall(r"\bTBD\b(?!\s*\(Q\d+\))", body_text):
             warnings.append("a TBD does not reference an open question id, e.g. 'TBD (Q1)'")
             break
 

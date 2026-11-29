@@ -198,7 +198,7 @@ def scan(root, include_tests, top, long_fn, dup_lines):
     sources = []
     all_rels = set()
 
-    for p, rel in walk(root, True):
+    for _p, rel in walk(root, True):
         all_rels.add(rel)
     for p, rel in walk(root, include_tests):
         lines = read(p)
