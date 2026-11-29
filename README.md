@@ -82,3 +82,17 @@ claude plugin validate plugins/mods/clawd-pet
 claude plugin test plugins/mods/clawd-pet
 claude --plugin-dir plugins/mods/clawd-pet   # sesión de prueba con el mod cargado
 ```
+
+## CI
+
+`.github/workflows/ci.yml` corre en cada pull request y en cada push a `main`:
+
+- **Validate plugins** (`tests/validate_plugins.py`): `marketplace.json` y cada plugin (carpeta `source`, versión `x.y.z`, `SKILL.md` con front matter válido y `name` igual a su carpeta, agentes, rutas de los hooks, `plugin.json` de los mods, archivos que cada `SKILL.md` nombra) y que ningún `SKILL.md` quede fuera del catálogo.
+- **Python** (3.9 y 3.13): `ruff check` (solo errores reales: sintaxis, pyflakes, bugbear; ver `ruff.toml`), compilación de todos los scripts y los tests de los hooks de dev-orchestrator (`tests/test_dev_orchestrator_hooks.py`).
+- **Shellcheck** sobre los `*.sh`.
+
+En local:
+
+```bash
+pip install pyyaml ruff && python tests/validate_plugins.py && ruff check . && python -m unittest discover -s tests
+```

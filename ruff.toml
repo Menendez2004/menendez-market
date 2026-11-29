@@ -1,0 +1,8 @@
+# Lint only for real bugs: syntax errors, pyflakes and bugbear.
+# Style (line length, formatting) is not enforced.
+target-version = "py38"
+
+[lint]
+select = ["E9", "F", "B"]
+# zip(strict=) needs Python 3.10; the bundled scripts also run on older Pythons.
+ignore = ["B905"]
