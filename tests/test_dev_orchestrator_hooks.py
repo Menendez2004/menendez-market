@@ -85,6 +85,7 @@ class RoutePatterns(unittest.TestCase):
         "1. **Add** schema\n2. **Create** the route",
         "1. `add` the schema\n2. _wire_ the form",
         "1. auth module: add JWT\n2. api/users: create the endpoint",
+        "1. add a bug tracker page\n2. wire the bug list to the API",
     ]
     SILENT = [
         "build the multi-step form",
@@ -107,6 +108,10 @@ class RoutePatterns(unittest.TestCase):
         "1. auth module: total shows NaN\n2. **sync** button disabled",
         # A plan pasted next to an error is skipped on purpose; /dev-orchestrator still works.
         "Error: sync failed\n1. add retry\n2. add backoff",
+        "the expense list is broken:\n1. Steps: add an expense offline\n2. Expected: update the total",
+        "bug report\n1. Repro: create a tx\n2. Actual: delete fails silently",
+        "1. Steps: add an expense offline\n2. Expected: update the total",
+        "la lista no funciona:\n1. agrega un gasto\n2. actualiza el total",
     ]
 
     def test_routes(self):
