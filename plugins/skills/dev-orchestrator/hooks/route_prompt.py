@@ -117,16 +117,37 @@ ERROR_MARKERS = re.compile(
 # Markdown emphasis and code marks around a step ("**Add** schema", "`add`").
 _MARKUP = re.compile(r"[*_`~]+")
 # A short scope before the verb: "auth module: add JWT", "api/users: crea ...".
-_SCOPE = re.compile(r"^[\w./ -]{1,30}:\s+")
+_SCOPE = re.compile(r"^([\w./ -]{1,30}):\s+")
+# Bug-report labels are not scopes: "Steps: add an expense", "Expected: update".
+_REPORT_LABEL = re.compile(
+    r"^(?:steps?(?:\s+to\s+reproduce)?|repro(?:duce)?|expected|actual|observed|result|outcome"
+    r"|pasos?|reproducir|esperado|actual|observado|resultado)$",
+    re.IGNORECASE,
+)
+# The intro of a bug report ("the expense list is broken:", "bug report").
+_BUG_INTRO = re.compile(
+    r"\b(?:bugs?|broken|not\s+working|doesn'?t\s+work|does\s+not\s+work|crash(?:es|ed|ing)?"
+    r"|regression|repro(?:duce)?|issue\s+report"
+    r"|roto|rota|no\s+funciona|falla|fallo|se\s+rompe|error\s+al)\b",
+    re.IGNORECASE,
+)
 
 
 def starts_with_verb(item: str) -> bool:
     item = _MARKUP.sub("", item).strip()
-    return STEP_VERB.match(item) is not None or STEP_VERB.match(_SCOPE.sub("", item, count=1)) is not None
+    if STEP_VERB.match(item):
+        return True
+    scope = _SCOPE.match(item)
+    return bool(scope) and not _REPORT_LABEL.match(scope.group(1).strip()) and (
+        STEP_VERB.match(item[scope.end():]) is not None
+    )
 
 
 def is_step_list(text: str) -> bool:
     if FIX_START.match(text) or ERROR_MARKERS.search(text):
+        return False
+    first = LIST_ITEM.search(text)
+    if first and _BUG_INTRO.search(text[: first.start()]):
         return False
     items = LIST_ITEM.findall(text)
     return len(items) >= 2 and sum(starts_with_verb(item) for item in items) >= 2
