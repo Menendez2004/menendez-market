@@ -114,11 +114,22 @@ ERROR_MARKERS = re.compile(
 )
 
 
+# Markdown emphasis and code marks around a step ("**Add** schema", "`add`").
+_MARKUP = re.compile(r"[*_`~]+")
+# A short scope before the verb: "auth module: add JWT", "api/users: crea ...".
+_SCOPE = re.compile(r"^[\w./ -]{1,30}:\s+")
+
+
+def starts_with_verb(item: str) -> bool:
+    item = _MARKUP.sub("", item).strip()
+    return STEP_VERB.match(item) is not None or STEP_VERB.match(_SCOPE.sub("", item, count=1)) is not None
+
+
 def is_step_list(text: str) -> bool:
     if FIX_START.match(text) or ERROR_MARKERS.search(text):
         return False
     items = LIST_ITEM.findall(text)
-    return len(items) >= 2 and sum(STEP_VERB.match(item) is not None for item in items) >= 2
+    return len(items) >= 2 and sum(starts_with_verb(item) for item in items) >= 2
 
 
 def is_lead_plan(text: str) -> bool:
