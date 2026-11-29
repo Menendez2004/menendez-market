@@ -178,6 +178,107 @@ class ProductPlansVsDevPlans(unittest.TestCase):
                 self.assertFalse(route.should_route(prompt, False))
 
 
+class RoutingCorpus(unittest.TestCase):
+    """Realistic prompts, both ways: dev plans and requests that must route,
+    and budgets, pricing, feature lists, bug reports and chat that must not."""
+
+    ROUTES = [
+        'Plan:\n- add the expenses table\n- wire the form',
+        'Plan:\nadd the schema, then the route',
+        'Plan: step 1 add the schema, step 2 wire the API',
+        'Plan:\n1. Step 1: create the migration\n2. Step 2: update the service',
+        'plan:\n- [ ] migrate users\n- [ ] update API',
+        "Here's my plan:\n1. refactor the sync service\n2. add tests for it",
+        'Our plan for Q1:\n- ship webhooks\n- add CSV export',
+        'El plan de trabajo:\n- crea la tabla\n- conecta el formulario',
+        'Plan de implementacion:\n1. esquema\n2. endpoint',
+        'plan para la migracion:\n1. backup\n2. migrar datos',
+        '1. enable RLS on expenses\n2. add an index on user_id',
+        '1. add a budgets table\n2. expose GET /budgets\n3. build the budgets screen',
+        "implement the webhooks feature, it's a multi-step change",
+        'crea un plan para el modulo de presupuestos',
+        'necesito un plan para migrar a Postgres',
+        'can you plan the offline sync?',
+        'I want to add auth. Plan it first.',
+        'orchestrate this: add webhooks and the admin panel',
+        'usa el orquestador para esto',
+        'The plan for the auth module:\n1. add JWT\n2. guard the routes',
+        'Plan:\n1. **Add** prisma schema\n2. `create` the route',
+        'Para arreglar el sync, el plan:\n1. agrega reintentos\n2. agrega backoff',
+        'PLAN:\n1. ADD the schema\n2. WIRE the form',
+        'Plan :\n- add retries\n- add backoff',
+        'plan:\r\n- add retries\r\n- add backoff',
+        'Plan:\n* add the table\n* update the API',
+        'Plan:\n  1. add the table\n  2. update the API',
+        'the plan for the premium tier:\n- support CSV export\n- add a billing webhook',
+        '1. enable RLS\n2. support pagination in GET /tx\n3. add an index',
+        'El plan de Q2:\n1. migrar a Postgres\n2. agregar indices',
+        'Este es el plan:\n1. crea el modelo\n2. crea la vista',
+        'Aquí está el plan:\n- refactoriza el servicio\n- actualiza los tipos',
+        'Tareas:\n- [ ] add the migration\n- [x] update the docs',
+        'Do these:\n1. Add the expenses table.\n2. Create the endpoint.',
+        '1. Implementar el login\n2. Conectar con la API',
+        'step 1: add the schema\nstep 2: add the route',
+    ]
+    SILENT = [
+        'Plan:\n- comida 200\n- transporte 80',
+        'Plan:\n- Basic $5\n- Pro $10',
+        'the plan for premium users:\n- support CSV export\n- enable dark mode',
+        'the plan for premium users:\n- includes 50 tx\n- unlocks CSV export',
+        'El plan premium:\n- incluye 3 usuarios\n- permite exportar CSV',
+        'Plan: Pro\nPrice: $10',
+        'my plan: sleep early',
+        'Plan:\n- 3 users\n- 10 GB',
+        'plan de presupuesto:\n- comida 200\n- transporte 80',
+        "what's the plan for tomorrow?",
+        'rename the Plan model to Subscription',
+        'add a plan selector to the pricing page',
+        'the plan field is null on signup',
+        'fix the plan upgrade button',
+        '1. support offline mode\n2. support CSV export',
+        'pricing:\n1. Basic $5\n2. Pro $10',
+        'Features of the Pro plan:\n- enable dark mode\n- include CSV export',
+        'git log:\n1) a1b2 add schema\n2) c3d4 add route',
+        'TODO from the meeting:\n- talk to design\n- check budget',
+        'list the files:\n1. src/a.ts\n2. src/b.ts',
+        'the user said:\n1. it crashes\n2. it is slow',
+        'explain this plan:\n1. add X\n2. add Y',
+        'why does step 2 fail?\n1. add item\n2. remove item',
+        'thanks! that worked',
+        'ok, option 2',
+        'Plan B is to use Redis',
+        'plan premium: 10 USD',
+        'Plan:\n- support CSV\n- enable dark mode',
+        'Plan:\n- Free: 3 users\n- Pro: 10 users',
+        'El plan de presupuesto mensual:\n1. comida: 200\n2. transporte: 80',
+        'the plan for premium users: 50 tx per month, CSV export',
+        'Plan premium:\n- incluye CSV\n- permite 10 usuarios',
+        'my plan for the weekend:\n- hike\n- read',
+        'Plan:\n- Monday: gym\n- Tuesday: rest',
+        '1. Steps: open the app\n2. Expected: it loads',
+        'fix it:\n1. add a null check\n2. add a test',
+        'debug this:\n1. add logs\n2. run it',
+        'TypeError: x is undefined\n1. add a guard\n2. add a default',
+        'what should the plan be?\n1. add X\n2. add Y',
+        'can you explain this plan:\n1. add X\n2. add Y',
+        "don't make a plan, just:\n1. add X\n2. add Y",
+        'sin plan:\n1. agrega X\n2. agrega Y',
+        'the plan: tbd',
+        'plan field:\n- name\n- price',
+        'Plans table columns:\n- id\n- name',
+    ]
+
+    def test_routes(self):
+        for prompt in self.ROUTES:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(route.should_route(prompt, False))
+
+    def test_silent(self):
+        for prompt in self.SILENT:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(route.should_route(prompt, False))
+
+
 class RouteSessionState(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
