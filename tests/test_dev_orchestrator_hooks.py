@@ -82,6 +82,9 @@ class RoutePatterns(unittest.TestCase):
         "- [ ] add schema\n- [ ] add route",
         "1. agrega el esquema de prisma\n2. crea el endpoint",
         "Do this:\n1) migrate the users table\n2) update the API\n3) the docs",
+        "1. **Add** schema\n2. **Create** the route",
+        "1. `add` the schema\n2. _wire_ the form",
+        "1. auth module: add JWT\n2. api/users: create the endpoint",
     ]
     SILENT = [
         "build the multi-step form",
@@ -101,6 +104,9 @@ class RoutePatterns(unittest.TestCase):
         "1. add the schema\n2. add the route\nTypeError: cannot read properties of undefined",
         "why does this fail?\n1. add item\n2. remove item",
         "arregla esto:\n1. agrega validacion\n2. crea el test",
+        "1. auth module: total shows NaN\n2. **sync** button disabled",
+        # A plan pasted next to an error is skipped on purpose; /dev-orchestrator still works.
+        "Error: sync failed\n1. add retry\n2. add backoff",
     ]
 
     def test_routes(self):
