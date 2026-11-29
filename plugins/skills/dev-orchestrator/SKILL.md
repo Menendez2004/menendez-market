@@ -112,7 +112,7 @@ security/risk, performance/ops, pragmatism) review every decision (D#) and
 the Planner's own choices (C#) in parallel; a second round runs only on the
 items they disagree on. You synthesize the verdicts into the plan's
 `## Round table` section: **keep** with why it is good, or **change** with
-the path to follow, why, and how the panel got there. Then the Lead picks
+the path to follow, why, and the evidence behind it. Then the Lead picks
 per item (`AskUserQuestion`) and approves the plan. Nothing continues
 without approval. If an adopted path makes the Planner revise steps and it
 returns new decisions, they go through step 3 and a one-round panel of

@@ -3,7 +3,7 @@
 After the Lead answers the plan's decisions and before the Lead approves
 the plan, four read-only panelists debate every decision and say whether
 it stays, with the reasons, or which other path to follow, why, and how
-they reached it. The Lead then reviews the outcome and approves.
+the evidence behind it. The Lead then reviews the outcome and approves.
 
 ## 1. When it runs
 
@@ -28,7 +28,7 @@ lens:
 | P1 | Architecture and maintainability | Fit with the codebase's patterns, coupling, contracts, how hard it is to change later |
 | P2 | Security and risk | Attack surface, data integrity and loss, failure modes, reversibility, migration risk |
 | P3 | Performance and operations | Latency, scale, resource and infra cost, deploy, observability |
-| P4 | Pragmatism (devil's advocate) | Simplicity, effort, delivery time, YAGNI; must argue the strongest case against every decision |
+| P4 | Pragmatism (challenger) | Simplicity, effort, delivery time, YAGNI; challenges every decision and looks for a simpler or cheaper path |
 
 ## 3. Brief file
 
@@ -75,14 +75,20 @@ Plan: <absolute path of .dev/plans/<file>.md>
    `r2-p<N>.md`. If every item was unanimous, skip round 2.
 3. Never run a third round. Disagreement left after round 2 goes to the
    Lead as it is.
+4. **A panelist that fails.** If a panelist ends with an API error (for
+   example a safeguards refusal), relaunch that seat once with the same
+   prompt and `model: "opus"`. If it fails again, go on without it: mark
+   the seat `no reply` in the synthesis and tell the Lead which seat is
+   missing. Do not reword the lens or the task to get past a refusal.
 
 ## 5. Synthesis (the Orchestrator)
 
 The Orchestrator does not vote and does not change any decision. Per item,
 using the last round each panelist answered:
 
-- **Keep**: at least 3 of 4 say keep.
-- **Change**: at least 3 of 4 say change. The proposed path is the one most
+- **Keep**: at least 3 of 4 say keep (with a seat missing: all but one of
+  the seats that replied, and at least two).
+- **Change**: at least 3 of 4 say change (same rule with a seat missing). The proposed path is the one most
   of them converge on; if they propose different paths, list the top two.
 - **Split**: anything else (2-2, or changes with no common path).
 
@@ -100,7 +106,7 @@ Write this section into the plan file, after `## Lead decisions`:
 - Why: <the panel's reasons the decision is good, or why it is not, merged into 2-5 lines>
 - Proposed path: <Change/Split only>
   - Why this path: <2-4 lines>
-  - How the panel got there: <evidence path:line, the reasoning chain, and what moved in round 2>
+  - Evidence: <path:line facts the panel cited, and what changed in round 2>
 - Dissent: <seat: one line> | none
 ```
 
