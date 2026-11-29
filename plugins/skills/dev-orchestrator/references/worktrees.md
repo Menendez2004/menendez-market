@@ -109,9 +109,14 @@ before it), then:
 ```bash
 mkdir -p "$WTROOT"
 git -C "$ROOT" worktree add --quiet --detach "$WT" "$BASE"
+# The Lead's local Claude settings are untracked, so the worktree lacks them.
+LOCAL=".claude/settings.local.json"
+[ -f "$ROOT/$LOCAL" ] && [ ! -e "$WT/$LOCAL" ] && mkdir -p "$WT/.claude" && cp "$ROOT/$LOCAL" "$WT/$LOCAL"
 ```
 
-`--detach` means no branch is created. If `$WT` already exists from an
+`--detach` means no branch is created. The copied `settings.local.json`
+lets the Lead's local allowlists apply in the Task Agent's session; it is
+excluded from the step's patch (section 5). If `$WT` already exists from an
 earlier attempt, follow section 7 instead.
 
 The brief tells the Task Agent its worktree path and gives every `.dev/`
@@ -124,8 +129,8 @@ Launch commands run in `$WT` and grant access to `ROOT/.dev` (see
 When a `Complete` result arrives, before merging it into the scratchpad:
 
 ```bash
-P="$ROOT/.dev/tasks/step-2-ratelimit.patch"
-git -C "$WT" add -A                                  # the worktree's own index
+P="$TASK_DIR/step-2-ratelimit.patch"
+git -C "$WT" add -A -- . ':!.claude/settings.local.json'   # the worktree's own index
 git -C "$WT" diff --cached --name-status "$BASE"     # files the step changed
 git -C "$WT" diff --cached --binary "$BASE" > "$P"
 git -C "$ROOT" apply --check "$P" && git -C "$ROOT" apply "$P"
@@ -143,14 +148,17 @@ git -C "$ROOT" apply --check "$P" && git -C "$ROOT" apply "$P"
    `--index`: they stage changes in the Lead's index.
 3. **Apply.** `git apply` writes the changes to the Lead's working tree
    only, unstaged, as if the Task Agent had edited them in place.
-4. **Commit.** Stage exactly the files from the `--name-status` list and
+4. **Commit.** If any file in the patch is listed in `Dirty at start`
+   (`## Environment`), the commit would carry the Lead's own earlier edits:
+   ask the Lead before committing it (`rules/critical-git-commits.md`).
+   Otherwise stage exactly the files from the `--name-status` list and
    commit them as one Conventional Commits commit for this step
    (`rules/critical-git-commits.md`,
    `rules/critical-conventional-commits.md`). Do it without asking, and
    never push.
 5. Record `Integrated: <patch path>` and `Commit: <short sha>` in the
    step's handoff, then merge the result as usual.
-6. Remove the worktree (section 8). The patch stays in `.dev/tasks/` as the
+6. Remove the worktree (section 8). The patch stays in `.dev/tasks/<task-id>/` as the
    record of what the step changed.
 
 Integrate and commit results one at a time, in the order they arrive;
@@ -173,11 +181,12 @@ every step integrated since the first attempt:
 
 ```bash
 OLD="$WT"
-PARTIAL="$ROOT/.dev/tasks/step-2-ratelimit.attempt-1.patch"
-git -C "$OLD" add -A && git -C "$OLD" diff --cached --binary "$OLD_BASE" > "$PARTIAL"
+PARTIAL="$TASK_DIR/step-2-ratelimit.attempt-1.patch"
+git -C "$OLD" add -A -- . ':!.claude/settings.local.json' && git -C "$OLD" diff --cached --binary "$OLD_BASE" > "$PARTIAL"
 git -C "$ROOT" worktree remove --force "$OLD"
 BASE="$(snapshot)"
 git -C "$ROOT" worktree add --quiet --detach "$WT" "$BASE"
+# copy .claude/settings.local.json as in section 4
 git -C "$WT" apply --check "$PARTIAL" && git -C "$WT" apply "$PARTIAL"
 ```
 

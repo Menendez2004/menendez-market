@@ -40,7 +40,7 @@ session relays its question to the Orchestrator, which asks it directly.
   session. It writes `Status: Blocked` plus the JSON payload to its result
   file and stops (a terminal session then closes by itself). The
   Orchestrator asks the Lead in the main session, logs the answer in
-  `.dev/tasks/_decisions.md`, and relaunches the step with the answer in
+  `.dev/tasks/<task-id>/_decisions.md`, and relaunches the step with the answer in
   its `## Previous attempt` section.
 - **Research Sub-agent (Level 2)**: never escalates. It reports the open
   question in its synthesis; the Task Agent relays it as above if it

@@ -10,53 +10,74 @@ conversation memory.
 
 ## Location and ownership
 
-- `.dev/orchestrator.md`, relative to the project root. Create the `.dev/`
-  directory if it does not exist. This file is plain markdown so the Lead can
-  open and read it directly at any time without tooling.
-- Task Agent briefs and results live in `.dev/tasks/` (create it if needed),
-  together with each step's integrated patch.
+- `.dev/orchestrator.md`, relative to the project root, is the scratchpad
+  of the **active** task only. Create `.dev/` if it does not exist. Plain
+  markdown, so the Lead can read it at any time.
+- Every task has an ID, `Task-ID: <YYYY-MM-DD>-<short-name>` (the plan
+  file's name when the Orchestrator created the plan; built the same way
+  for a Lead-provided plan; `-2` on a clash). Everything that belongs to
+  the task lives in its own folder, `TASK_DIR=.dev/tasks/<task-id>/`, so a
+  second task in the same project never sees the first one's briefs,
+  results, `.merged` markers, research or decisions.
+- Plans the Orchestrator creates are saved in `.dev/plans/<task-id>.md`
+  (`references/execution-modes.md` -> "Saving the plan").
 - Task Agent worktrees live outside the project in
   `<parent>/.<project>-orch/` (`references/worktrees.md`), never in `.dev/`.
-- Plans the Orchestrator creates are saved in `.dev/plans/`, one file per
-  plan (`references/execution-modes.md` -> "Saving the plan").
-- Round-table briefs and panelist replies live in
-  `.dev/round-table/<plan-file-name>/` (`references/round-table.md`).
-- Footprint research syntheses live in `.dev/research/`, one file per step,
-  written by the Orchestrator from its Research Sub-agents' replies. Each
-  file starts with `Taken after: <steps Complete at that time, or "no step
-  had run">` and is rewritten with a new header when refreshed.
-- `.dev/tasks/_decisions.md` mirrors the `Decisions Log`: every Lead
-  decision is appended there as soon as it is logged. It is the only
-  shared file Task Agents read. A Task
-  Agent reads only the file its brief names.
-- `.dev/` holds the Lead's task, decisions and agent notes, so it must not end
-  up in commits. If `.dev/` is not in `.gitignore`, ask the Lead to add it (or
-  confirm they want it tracked) before the first write.
-- **Only the Orchestrator writes the scratchpad.** Task Agents run in parallel
-  terminals, so letting them edit one shared file would race. Each Task
-  Agent writes its own `.dev/tasks/step-[N]-[short-name].result.md`; the
-  Orchestrator merges it into `Task Agent Handoffs`.
-- Research Sub-agents never write anything; their syntheses reach the
-  scratchpad only through the Task Agent's result file.
+- `<TASK_DIR>/research/` holds the footprint research, one file per step,
+  written by the Orchestrator from its readers' replies. Each file starts
+  with `Taken after: <steps Complete at that time, or "no step had run">`
+  and is rewritten with a new header when refreshed.
+- `<TASK_DIR>/round-table/` holds the round-table brief and the
+  panelists' replies (`references/round-table.md`).
+- `<TASK_DIR>/_decisions.md` mirrors the `Decisions Log`. It is **created
+  the first time a decision is logged, if missing, and only appended to
+  after that**: never recreate or truncate it. It is the only shared file
+  Task Agents read.
+- `.dev/` holds the Lead's task, decisions and agent notes, so it must not
+  end up in commits. If `.dev/` is not in `.gitignore`, ask the Lead to add
+  it (or confirm they want it tracked) before the first write.
+- **Only the Orchestrator writes the scratchpad.** Each Task Agent writes
+  its own `<TASK_DIR>/step-[N]-[short-name].result.md`; the Orchestrator
+  merges it into `Task Agent Handoffs`. Readers (researchers, scouts,
+  panelists, the Planner) never write anything.
 
 ```
 <project root>/
   .dev/
-    orchestrator.md
+    orchestrator.md                   # active task's scratchpad (Orchestrator writes)
     plans/
-      <YYYY-MM-DD>-<short-name>.md    # plans the Orchestrator creates (Orchestrator writes)
+      <task-id>.md                    # plans the Orchestrator creates
     tasks/
-      _rules.md                       # Task Agent rules, copied once per task
-      _decisions.md                   # Lead decisions, append-only (Orchestrator writes, Task Agents read)
-      step-1-<short-name>.md          # brief (Orchestrator writes)
-      step-1-<short-name>.result.md   # result (Task Agent writes)
-      step-1-<short-name>.patch       # what the step changed, applied to the Lead's tree (Orchestrator writes)
-      step-2-<short-name>.md
-      ...
-    research/
-      step-1-<short-name>.md          # footprint research (Orchestrator writes)
-      ...
+      <task-id>/                      # TASK_DIR: one folder per task
+        orchestrator.md               # the scratchpad, moved here when the task is done
+        _rules.md                     # Task Agent rules, copied once per task
+        _decisions.md                 # Lead decisions, append-only (Task Agents read)
+        _settings.json                # permissions for terminal Task Agents
+        step-1-<short-name>.md        # brief (Orchestrator writes)
+        step-1-<short-name>.result.md # result (Task Agent writes)
+        step-1-<short-name>.patch     # what the step changed (Orchestrator writes)
+        research/
+          step-1-<short-name>.md      # footprint research (Orchestrator writes)
+        round-table/
+          brief.md, r1-p1.md, ...     # round table (Orchestrator writes)
 ```
+
+## Task identity: resume or new task
+
+At intake, before anything else:
+
+1. No `.dev/orchestrator.md` -> new task.
+2. It exists with `Phase: done` -> archive it (step 4 below) and start a
+   new task.
+3. It exists with any other `Phase` -> compare its `## Task` and `Task-ID`
+   with the Lead's request. Clearly the same task (the Lead says "continue",
+   "sigue", names the task, or the request is a reply inside it) -> resume
+   ("Resuming after an interruption"). Anything else -> ask with
+   `AskUserQuestion`: "Resume <task-id> (phase <phase>)" / "Archive
+   <task-id> as unfinished and start the new task". Never guess.
+4. Archiving: move `.dev/orchestrator.md` to `.dev/tasks/<task-id>/orchestrator.md`
+   (append `- Archived: <date> (<done | unfinished>)` to its `## State`).
+   Nothing else moves: the rest already lives in that task's folder.
 
 ## Format
 
@@ -66,9 +87,11 @@ conversation memory.
 ## State
 
 <At most ~15 lines. The only section read before every launch. Recomputed
-after every result from the files in .dev/tasks/, never edited from memory
+after every result from the files in .dev/tasks/<task-id>/, never edited from memory
 (see "Recomputing State" below).>
-- Mode: <single session | multi-agent, cap N>
+- Task-ID: <YYYY-MM-DD>-<short-name>
+- Phase: <intake | decisions | round-table | awaiting-approval | map | executing | final-checks | done>
+- Mode: <single session | multi-agent, cap N | not chosen yet>
 - Complete: <step numbers>
 - Running: <step: runner>
 - Ready next: <step numbers, or none>
@@ -83,7 +106,7 @@ after every result from the files in .dev/tasks/, never edited from memory
 ## Plan
 
 Source: <Lead-provided | Planner-proposed (orch-planner, Opus), round table <run | skipped: reason>, approved by Lead on <date> | Orchestrator, simple task>
-File: <.dev/plans/<YYYY-MM-DD>-<short-name>.md, for plans the Orchestrator created | none (Lead-provided)>
+File: <.dev/plans/<task-id>.md, for plans the Orchestrator created | none (Lead-provided)>
 
 <The plan as a numbered list. If Lead-provided, copied verbatim -- never
 reworded.>
@@ -102,6 +125,10 @@ shown to the Lead (references/parallelization.md).>
 - ponytail: <available (skill <name> | file <path>), level <level> | not available>
 - Models: <planning / execution / research models actually used>
 - Worktrees: <on, ROOT=<path>, WTROOT=<path> | off (<reason>)>
+- Start: <`git rev-parse HEAD` at intake, before any write>
+- Dirty at start: <`git status --porcelain` at intake, outside .dev/, or "clean">
+- Git identity: <user.name / user.email, checked at the mandatory pause>
+- Task Agent permissions: <acceptEdits + allowlist (_settings.json) | other mode the Lead chose>
 
 ## Decisions Log
 
@@ -114,11 +141,11 @@ shown to the Lead (references/parallelization.md).>
 
 ### Step <N>: <short step title>
 - Runner: <terminal orch-s<N>-<short-name> | inline>
-- Brief: .dev/tasks/step-<N>-<short-name>.md
-- Research: .dev/research/step-<N>-<short-name>.md
+- Brief: .dev/tasks/<task-id>/step-<N>-<short-name>.md
+- Research: .dev/tasks/<task-id>/research/step-<N>-<short-name>.md
 - Owned files: <paths>
 - Worktree: <path> (base <snapshot sha>) | removed | none (worktrees off)
-- Integrated: <.dev/tasks/step-<N>-<short-name>.patch | not yet | rejected: <ownership | apply check>: <paths>>
+- Integrated: <.dev/tasks/<task-id>/step-<N>-<short-name>.patch | not yet | rejected: <ownership | apply check>: <paths>>
 - Status: <Running | Complete | Blocked | Failed>
 - Result: <files touched, research used (graphify yes/no, ponytail yes/no), notes>
 
@@ -140,6 +167,8 @@ shown to the Lead (references/parallelization.md).>
   or the chat history into a brief.
 - When merging a result file, keep the handoff short: status, files touched,
   one line per research conclusion, and the notes for next steps.
+- Update `Phase` in `## State` the moment the workflow moves to the next
+  phase, so a resume knows where it stopped even before any step ran.
 - **After** every result: merge it, append to `Decisions Log` if a Lead
   decision was involved, touch the result's `.merged` marker, and rewrite
   `## State`.
@@ -150,16 +179,16 @@ shown to the Lead (references/parallelization.md).>
 ## Recomputing State
 
 `## State` must match the files, not the Orchestrator's memory of them.
-After every merge, rebuild it from `.dev/tasks/`:
+After every merge, rebuild it from `.dev/tasks/<task-id>/`:
 
 ```bash
 # Status of every result, and whether it has been merged
-for f in .dev/tasks/step-*.result.md; do
+for f in "$TASK_DIR"/step-*.result.md; do
   [ -f "$f" ] || continue
   m=unmerged; [ -f "$f.merged" ] && [ ! "$f" -nt "$f.merged" ] && m=merged
   printf '%s %s %s\n' "$f" "$(grep -m1 '^- Status:' "$f")" "$m"
 done
-ls .dev/tasks/step-*.md | grep -v '\.result\.md'   # briefs = launched steps
+ls "$TASK_DIR"/step-*.md | grep -v '\.result\.md'   # briefs = launched steps
 ```
 
 - Complete / Blocked / Failed: from the `Status:` lines.
@@ -172,12 +201,22 @@ log the difference in the `Decisions Log`.
 
 ## Resuming after an interruption
 
-If a session starts and `.dev/orchestrator.md` already exists for the same
-task (the Orchestrator crashed, the context was reset, or the Lead closed
-the session), resume instead of starting over. This is the one time the
-Orchestrator reads the whole scratchpad.
+When "Task identity" above says resume (the Orchestrator crashed, the
+context was compacted or reset, or the Lead closed the session), continue
+from the recorded `Phase` instead of starting over. This is the one time
+the Orchestrator reads the whole scratchpad.
 
-1. Read the whole scratchpad, then list `.dev/tasks/`.
+0. By `Phase`:
+   - `intake`, `decisions` -> re-ask the decisions not yet in the plan's
+     `## Lead decisions` (the plan file holds the Planner's draft).
+   - `round-table` -> reuse the `round-table/` replies already on disk and
+     run only the missing seats or round.
+   - `awaiting-approval` -> show the `## Round table` again and ask for
+     approval.
+   - `map` -> redo the research that has no file in `research/`, then the
+     mandatory pause.
+   - `executing` -> steps 1-4 below. `final-checks` -> run the checks.
+1. Read the whole scratchpad, then list `<TASK_DIR>/`.
 2. Classify each step:
    - `.result.md` with a newer or equal `.merged` marker -> already merged;
      never relaunch a `Complete` step.

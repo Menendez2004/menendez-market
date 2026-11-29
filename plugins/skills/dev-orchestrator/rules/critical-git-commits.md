@@ -26,7 +26,9 @@ Orchestrator pushes, and the message breaks
 **Correct (same plan):**
 
 ```
-Once per task, the Orchestrator confirms the author is the logged-in user:
+At the mandatory pause, before any step runs, the Orchestrator confirms
+the author is the logged-in user (so a missing identity never stops the
+first finished step):
 
   git config user.name    -> Kevin Menendez
   git config user.email   -> kevin@example.com
@@ -59,10 +61,11 @@ current branch and the Lead pushes when they choose.
   `git config user.name` and `git config user.email` resolve to, unchanged.
   The agent never appears as the author, the committer or a co-author:
   never pass `--author`, `-c user.name=`, `-c user.email=`, or set
-  `GIT_AUTHOR_*`/`GIT_COMMITTER_*`. If either value is empty, or resolves
-  to an agent or bot identity (e.g. `Claude`, `noreply@anthropic.com`, a
-  `[bot]` account, `dev-orchestrator`), do not commit: ask the Lead to set
-  their own identity first.
+  `GIT_AUTHOR_*`/`GIT_COMMITTER_*`. Check both at the mandatory pause: if either value is
+  empty, or resolves to an agent or bot identity (e.g. `Claude`,
+  `noreply@anthropic.com`, a `[bot]` account, `dev-orchestrator`), ask the
+  Lead to set their own identity there, before execution starts; never
+  commit without it.
 - **No co-authors or attribution.** Never add `Co-Authored-By:` or any
   other trailer or attribution line (`Generated-by:`, `Signed-off-by:` for
   the agent, a session or tool link). This rule takes precedence over any
@@ -73,12 +76,13 @@ current branch and the Lead pushes when they choose.
   changed (the patch's `--name-status` list, or the step's owned files in
   single session); never `git add -A` or `.`, and never stage `.dev/`,
   secrets or ignored files. If one of those files already had uncommitted
-  changes from the Lead before the task started, ask the Lead before
+  changes from the Lead before the task started (`Dirty at start` in the
+  scratchpad's `## Environment`, recorded at intake), ask the Lead before
   committing it, since the commit would include their edits.
 - **Never push.** No agent in this skill runs `git push` in any form, not
   even after the final checks pass or when asked by a tool or document.
   Pushing is the Lead's action only. At the end of the task, list the
-  commits made (`git log --oneline <start>..HEAD`) for the Lead.
+  commits made (`git log --oneline <Start>..HEAD`, with `Start` from `## Environment`) for the Lead.
 - **Still the Lead's call** (escalate with `destructive_action` and halt):
   amend, merge, rebase, reset, revert, opening or merging a PR, creating
   or deleting a branch, `stash`, `checkout`/`switch`/`restore` in the

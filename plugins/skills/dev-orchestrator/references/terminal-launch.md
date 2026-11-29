@@ -15,7 +15,7 @@ orch-s[N]-[short-name]
   ASCII only, max ~10 chars, so the whole name stays around 10-15 chars and
   fits in a tab title. Examples: `orch-s1-auth`, `orch-s3-migrate`.
 - Use the same name for the terminal title, the brief file
-  (`.dev/tasks/step-[N]-[short-name].md`), the result file and the
+  (`.dev/tasks/<task-id>/step-[N]-[short-name].md`), the result file and the
   scratchpad entry.
 
 ## 2. Detect the user's terminal
@@ -34,7 +34,8 @@ the user is really interacting with):
 | `$TERM_PROGRAM=Apple_Terminal` | macOS Terminal |
 | `$TERM_PROGRAM=vscode` | VS Code / Cursor integrated terminal |
 | `$TERM_PROGRAM=ghostty` | Ghostty |
-| `$WT_SESSION` set | Windows Terminal |
+| `$WSL_DISTRO_NAME` set and `command -v wt.exe` succeeds | WSL inside Windows Terminal (check **before** Windows Terminal) |
+| `$WT_SESSION` set (native Windows shell, not WSL) | Windows Terminal |
 | `$KONSOLE_VERSION` set | Konsole |
 | `$GNOME_TERMINAL_SCREEN` set | GNOME Terminal |
 | `$ALACRITTY_WINDOW_ID` / `$ALACRITTY_SOCKET` set | Alacritty |
@@ -42,8 +43,14 @@ the user is really interacting with):
 A quick probe:
 
 ```bash
-env | grep -E '^(TMUX|ZELLIJ|KITTY_WINDOW_ID|WEZTERM_PANE|TERM_PROGRAM|WT_SESSION|KONSOLE_VERSION|GNOME_TERMINAL_SCREEN|ALACRITTY_(WINDOW_ID|SOCKET))='
+env | grep -E '^(TMUX|ZELLIJ|KITTY_WINDOW_ID|WEZTERM_PANE|TERM_PROGRAM|WT_SESSION|WSL_DISTRO_NAME|KONSOLE_VERSION|GNOME_TERMINAL_SCREEN|ALACRITTY_(WINDOW_ID|SOCKET))='
+command -v wt.exe
 ```
+
+WSL does not pass `WT_SESSION`, `TERM_PROGRAM` or `TMUX` from Windows by
+default, so a WSL shell otherwise matches nothing and falls back to a
+detached tmux session. `$WSL_DISTRO_NAME` plus `wt.exe` on `PATH` is the
+reliable signal.
 
 Record the detected terminal in the scratchpad (`## Environment`) once, and
 reuse it for every step. If detection is ambiguous, ask the Lead once
@@ -58,10 +65,54 @@ worktree, `references/worktrees.md` section 4):
 ROOT="$(git rev-parse --show-toplevel)"
 NAME="orch-s2-ratelimit"
 DIR="$WTROOT/$NAME"                      # the step's worktree; "$ROOT" if worktrees are off
-BRIEF="$ROOT/.dev/tasks/step-2-ratelimit.md"
-RESULT="$ROOT/.dev/tasks/step-2-ratelimit.result.md"
-CMD="ORCH_RESULT='$RESULT' claude 'Read $BRIEF and execute it exactly as written.' --model opus --add-dir '$ROOT/.dev'; exit 0"
+BRIEF="$TASK_DIR/step-2-ratelimit.md"
+RESULT="$TASK_DIR/step-2-ratelimit.result.md"
+SETTINGS="$TASK_DIR/_settings.json"
+CMD="ORCH_RESULT='$RESULT' claude 'Read $BRIEF and execute it exactly as written.' --model opus --permission-mode acceptEdits --settings '$SETTINGS' --add-dir '$ROOT/.dev'; exit 0"
 ```
+
+### Permissions: nobody answers prompts in a Task Agent's tab
+
+A Task Agent that stops on a permission prompt looks like silence to the
+Orchestrator until the wait times out. So every terminal Task Agent starts
+with `--permission-mode acceptEdits` (file edits need no approval) and
+`--settings <TASK_DIR>/_settings.json`, which the Orchestrator writes once
+per task, before the first launch:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Read", "Grep", "Glob", "Agent",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+      "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)",
+      "Bash(grep:*)", "Bash(rg:*)", "Bash(find:*)", "Bash(mv:*)", "Bash(mkdir:*)",
+      "Bash(command -v:*)", "Bash(graphify:*)"
+    ],
+    "deny": [
+      "Bash(git commit:*)", "Bash(git push:*)", "Bash(git add:*)", "Bash(git checkout:*)",
+      "Bash(git reset:*)", "Bash(git stash:*)", "Bash(git rebase:*)", "Bash(git merge:*)",
+      "Bash(rm -rf:*)"
+    ]
+  }
+}
+```
+
+- Add to `allow` only read-only commands the project needs (for example a
+  code generator the plan calls for); never add tests or checks, which Task
+  Agents do not run.
+- The Lead can choose another mode at the mandatory pause (for example
+  `auto`, where available). Record it in `## Environment` as
+  `Task Agent permissions:`. Never use `bypassPermissions` unless the Lead
+  asks for it by name.
+- **Folder trust.** Each worktree is a new folder, so Claude Code may show
+  its "trust this folder" prompt in every new tab. Before the first launch,
+  tell the Lead to watch the first tab and accept it. If the Lead's Claude
+  Code honors trust on a parent folder, they can accept it once on
+  `WTROOT` (open `claude` there once) so the following worktrees inherit it.
+- The Lead's local settings (`.claude/settings.local.json`, untracked) are
+  copied into every worktree when it is created
+  (`references/worktrees.md` section 4), so their allowlists apply there too.
 
 `ORCH_RESULT` tells the plugin's Stop hook (`hooks/close_session.py`) which
 result file belongs to this session, so the session **closes by itself**
@@ -90,7 +141,8 @@ Sub-agents and scouts get Sonnet and Haiku from their own agent definitions
 | WezTerm | `PANE=$(wezterm cli spawn --cwd "$DIR" -- sh -c "$CMD") && wezterm cli set-tab-title --pane-id "$PANE" "$NAME"` |
 | iTerm2 | AppleScript snippet below |
 | macOS Terminal | AppleScript snippet below |
-| Windows Terminal | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --add-dir '<ROOT>/.dev'"` (no `-NoExit`; see 3.1 for Windows) |
+| WSL (Windows Terminal) | `SEMI='\;'; wt.exe -w 0 new-tab --title "$NAME" wsl.exe -d "$WSL_DISTRO_NAME" --cd "$DIR" -- bash -lc "${CMD//;/$SEMI}"` (`wt.exe` splits its own commands on `;`, so every `;` in `CMD` is passed as `\;`; the `SEMI` variable is needed because bash drops a literal `\;` in the replacement) |
+| Windows Terminal (native) | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --permission-mode acceptEdits --settings '<SETTINGS>' --add-dir '<ROOT>/.dev'"` (no `-NoExit`; the tab does not close by itself, see 3.1) |
 | Konsole | `konsole --new-tab --workdir "$DIR" -p tabtitle="$NAME" -e sh -c "$CMD"` |
 | GNOME Terminal | `gnome-terminal --tab --title="$NAME" --working-directory="$DIR" -- sh -c "$CMD"` |
 | Alacritty | `alacritty msg create-window --working-directory "$DIR" --title "$NAME" -e sh -c "$CMD"` (falls back to `alacritty --title ... -e ...`) |
@@ -154,8 +206,10 @@ worktree (or `ROOT`).
   Profiles -> Shell -> "When the shell exits: Close if the shell exited
   cleanly").
 - WezTerm closes a pane on a clean exit by default, which `; exit 0` gives.
-- Windows has no `ps`, so the hook does nothing there: the Orchestrator
-  closes the tab itself after merging the step (or the Lead closes it).
+- Native Windows has no `ps`, so the hook does nothing there and the tab
+  stays open after the step. The Orchestrator has no way to close it: tell
+  the Lead which `orch-s<N>-*` tabs are finished so they close them. WSL
+  counts as POSIX: there the hook works and the tab closes.
 - The Orchestrator never relies on the tab closing: it still waits for the
   result file (section 5). A tab that closed without a result means the
   session died; handle it like a dead terminal
@@ -183,7 +237,7 @@ without the Lead agreeing to switch to single-session mode.
 ### Result files are written atomically
 
 A Task Agent writes its result to
-`.dev/tasks/step-[N]-[short-name].result.md.tmp` and then renames it to
+`.dev/tasks/<task-id>/step-[N]-[short-name].result.md.tmp` and then renames it to
 `.result.md` (`mv` is atomic on the same filesystem). The Orchestrator
 therefore never reads a half-written result: if `.result.md` exists, it is
 complete. The same applies when a Task Agent replaces its result after the
@@ -201,7 +255,7 @@ harness wake you when it exits (in Claude Code: `Bash` with
 # or after 30 minutes with no result, so a dead step never leaves this running.
 deadline=$(( $(date +%s) + 1800 ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  for f in .dev/tasks/step-2-routes.result.md .dev/tasks/step-4-docs.result.md; do
+  for f in "$TASK_DIR"/step-2-routes.result.md "$TASK_DIR"/step-4-docs.result.md; do
     [ -f "$f" ] && { [ ! -f "$f.merged" ] || [ "$f" -nt "$f.merged" ]; } \
       && { echo "$f"; exit 0; }
   done
@@ -221,6 +275,11 @@ while it has no `.merged` marker or is newer than it, so nothing that lands
 between two waits is missed, and a result replaced after an escalation is
 picked up again.
 
+While an `AskUserQuestion` is open, the Orchestrator's turn is blocked:
+results that land meanwhile wait (Task Agents keep working in their tabs)
+and are integrated right after the Lead answers. Do not expect integration
+progress during an escalation.
+
 When it exits: merge that result into the scratchpad, touch its marker, apply the launch rule
 (`references/parallelization.md` section 3), and start a new wait over the
 steps still running. Blocked and failed steps follow
@@ -239,18 +298,27 @@ dominates a small step. A step the dependency map marks **inline**
   `references/models.md`), `run_in_background: true`, no
   `isolation` parameter (the Orchestrator's own worktree replaces it), and
   a prompt of "Read <absolute brief path> and execute it exactly as
-  written. Work only inside <worktree path>. Reply only with
-  `done: <result path>`." Its reply lands in the Orchestrator's own
+  written. Your working directory is NOT your worktree: use absolute paths
+  under <worktree path> for every Read, Edit and Write, and start every
+  Bash command with `cd <worktree path> &&`. Reply only with
+  `done: <result path>`." The brief, for inline steps, gives every path
+  (owned files included) as an absolute path under the worktree.
+- Before launching it, record `git -C "$ROOT" status --porcelain`. When it
+  replies, compare again: any new change in `ROOT` outside `.dev/` means it
+  edited the Lead's tree. Do not commit anything; report the paths to the
+  Lead as a contract violation. Its worktree patch then goes through the
+  same ownership and apply checks as any other step
+  (`references/worktrees.md` section 5). Its reply lands in the Orchestrator's own
   context, so it must stay one line; everything else goes in the result
   file, which the Orchestrator reads like any other.
 - It is still a Level 1 Task Agent with the same brief, owned files, rules
   and result file. The only differences: no terminal name, and it cannot
   spawn Research Sub-agents (inline agents cannot nest), so it relies on
-  `.dev/research/` and its own targeted reads.
+  `.dev/tasks/<task-id>/research/` and its own targeted reads.
 - Like a terminal Task Agent, it never talks to the Lead. On anything that
   needs the Lead, it writes a `Blocked` result with the `escalate_to_lead` payload and stops;
   the Orchestrator escalates in the main session, logs the answer in
-  `.dev/tasks/_decisions.md`, and relaunches the step (inline or in a
+  `.dev/tasks/<task-id>/_decisions.md`, and relaunches the step (inline or in a
   terminal) with a `## Previous attempt` section holding the answer.
 - Record it in the scratchpad as `Runner: inline`.
 

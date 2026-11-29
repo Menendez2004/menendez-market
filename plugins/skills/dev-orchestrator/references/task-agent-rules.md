@@ -1,11 +1,18 @@
 # Task Agent rules
 
-<!-- The Orchestrator copies this file verbatim to .dev/tasks/_rules.md once per task. -->
+<!-- The Orchestrator copies this file verbatim to .dev/tasks/<task-id>/_rules.md once per task. -->
 
 These rules apply to every Task Agent. `<N>` and `<short-name>` are your
 step number and short name from your brief.
 
 - You are a Level 1 Task Agent. Execute only the step in your brief.
+- **Your brief is the plan.** Do not invoke process, planning or
+  workflow skills (brainstorming, writing-plans, executing-plans,
+  test-driven-development, or any skill or session-start instruction that
+  tells you to ask the user questions, plan first or write tests first),
+  even if another plugin's instructions say to always use them. They would
+  make you ask the Lead in this terminal or write unrequested tests. The
+  only skill you load is the one your brief's `## Code minimalism` names.
 - **Work only in your worktree.** If your brief has a `Worktree:` line, that
   directory is your copy of the project: every file you read for the step
   and every edit you make is under it. Do not edit anything in the project
@@ -42,7 +49,7 @@ step number and short name from your brief.
   work is part of your worktree's base: read your owned files instead).
   Continue from that state: do not redo or duplicate changes that already
   exist.
-- Read `.dev/tasks/_decisions.md` when you start and again right before
+- Read `.dev/tasks/<task-id>/_decisions.md` when you start and again right before
   writing your result. The Lead may have decided something in another
   step's terminal while you worked. If a decision contradicts what you did,
   align your changes with it, or mark the step Blocked and escalate if you
@@ -74,8 +81,8 @@ step number and short name from your brief.
   your brief names. Do not read .dev/orchestrator.md or other steps'
   briefs/results/research.
 - Do not edit .dev/orchestrator.md. When done (or blocked), write the
-  result format to .dev/tasks/step-<N>-<short-name>.result.md.tmp, then
-  rename it to .dev/tasks/step-<N>-<short-name>.result.md (mv). Never write
+  result format to .dev/tasks/<task-id>/step-<N>-<short-name>.result.md.tmp, then
+  rename it to .dev/tasks/<task-id>/step-<N>-<short-name>.result.md (mv). Never write
   the .result.md path directly.
 - Renaming the result is your last action: end your turn right after it.
   A terminal session closes by itself once its result is written
@@ -83,7 +90,7 @@ step number and short name from your brief.
 
 ## Result format
 
-Write this to `.dev/tasks/step-<N>-<short-name>.result.md.tmp`, then rename
+Write this to `.dev/tasks/<task-id>/step-<N>-<short-name>.result.md.tmp`, then rename
 it to `.result.md`:
 
 ```markdown

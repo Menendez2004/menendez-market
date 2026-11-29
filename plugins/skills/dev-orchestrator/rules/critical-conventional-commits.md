@@ -29,6 +29,9 @@ All commit messages generated must strictly follow the
   - `test`: adding missing tests or correcting existing tests
   - `build`: changes to the build system or external dependencies
     (e.g. npm, vite, cargo)
+  - `ci`: changes to CI configuration and scripts (e.g. GitHub Actions)
+  - `docs`: documentation only changes
+  - `revert`: reverts a previous commit (body: `This reverts commit <sha>.`)
   - `chore`: other changes that don't modify src or test files
 - **Scope** (optional): a noun naming a section of the codebase, in
   parentheses, e.g. `feat(parser): ...`.
@@ -46,7 +49,7 @@ All commit messages generated must strictly follow the
 - Imperative, present tense.
 - Explains the **motivation** for the change and **what** changed versus
   the previous behavior, not how it was implemented.
-- Wrapped at **30 characters** per line.
+- Wrapped at **72 characters** per line.
 
 No trailers of any kind (`Co-Authored-By:` and similar):
 `rules/critical-git-commits.md`.
@@ -76,11 +79,8 @@ feat(auth): add support for OAuth2 login
 ```text
 fix(compiler): prevent infinite loop in parser
 
-Fix an issue where circular
-dependencies in module
-imports caused the AST
-generator to freeze
-indefinitely.
+Fix an issue where circular dependencies in module imports caused the
+AST generator to freeze indefinitely.
 ```
 
 **Correct -- breaking change:**
@@ -88,11 +88,8 @@ indefinitely.
 ```text
 feat(api)!: drop support for v1 endpoints
 
-BREAKING CHANGE: The v1 REST
-API endpoints have been
-removed. Migrate to the v2
-endpoints documented at
-/docs/v2.
+BREAKING CHANGE: The v1 REST API endpoints have been removed. Migrate
+to the v2 endpoints documented at /docs/v2.
 ```
 
 **Why it matters:** A uniform, machine-readable history lets changelogs

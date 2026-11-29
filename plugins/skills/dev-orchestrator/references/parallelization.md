@@ -39,7 +39,7 @@ wherever needed"), mark its Writes as `unknown`.
 
 The footprint research already finds the files, symbols and relations each
 step touches. Do not throw it away: the Orchestrator saves each synthesis to
-`.dev/research/step-[N]-[short-name].md` (the Research Sub-agent itself
+`.dev/tasks/<task-id>/research/step-[N]-[short-name].md` (the Research Sub-agent itself
 stays read-only; the Orchestrator writes the file). The step's brief then
 carries the key findings and points at that file, so the Task Agent starts
 where the research ended instead of exploring the same code again. See
@@ -52,7 +52,7 @@ Also record, per step, which runner it needs
 
 - **terminal** (default): a full CLI session in its own terminal.
 - **inline**: a small step (at most 2 known owned files, no hotspot, no
-  expected escalation, no research needed beyond `.dev/research/`) that
+  expected escalation, no research needed beyond `.dev/tasks/<task-id>/research/`) that
   runs as an inline agent in the Orchestrator's session, without a terminal.
 
 When in doubt, terminal. The runner is shown in the preview, and the Lead
@@ -149,13 +149,13 @@ Record the map, the preview and the cap in the scratchpad's
   touched of every step completed since that research with this step's
   Reads and Writes. If they overlap, run one Research Sub-agent on the
   overlapping files first (its brief lists them as "changed since the
-  graph was built"), rewrite `.dev/research/step-[N]-[short-name].md` with
+  graph was built"), rewrite `.dev/tasks/<task-id>/research/step-[N]-[short-name].md` with
   a new `Taken after:` header, and use the refreshed findings. If they do
   not overlap, launch with the existing research; the brief still lists
   what completed since.
 - **Lead decisions reach running steps.** Whenever a Lead decision is logged
   (from an escalation you asked the Lead in the main session),
-  append it to `.dev/tasks/_decisions.md` right away. Task Agents re-read
+  append it to `.dev/tasks/<task-id>/_decisions.md` right away. Task Agents re-read
   that file before writing their result. If the decision plausibly affects
   a step that is already running, tell the Lead which step and why. When
   that step's result arrives, check it against the decision before
@@ -179,7 +179,7 @@ Record the map, the preview and the cap in the scratchpad's
   question), and hold only the steps that depend on it (directly or
   transitively). Steps that do not depend on it keep running, and new
   independent steps keep launching. Once the Lead answers, log it in
-  `.dev/tasks/_decisions.md` and relaunch the step with the answer in its
+  `.dev/tasks/<task-id>/_decisions.md` and relaunch the step with the answer in its
   `## Previous attempt` section.
 - Execution halts completely only when nothing is running and every
   remaining step depends on a `Blocked` or `Failed` step.

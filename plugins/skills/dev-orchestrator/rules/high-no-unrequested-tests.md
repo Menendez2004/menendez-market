@@ -32,7 +32,7 @@ include a test step and its Task Agent would write them.
 
 - Unit tests (and any other new test files) are created only when the Lead
   asks for tests: in the request, in the Lead's plan, or in a later
-  decision recorded in `.dev/tasks/_decisions.md`.
+  decision recorded in `.dev/tasks/<task-id>/_decisions.md`.
 - The Planner adds no test step unless the Lead asked for tests. It does
   not list "add tests?" as an open question either.
 - A Task Agent creates or edits test files only when its step says so.

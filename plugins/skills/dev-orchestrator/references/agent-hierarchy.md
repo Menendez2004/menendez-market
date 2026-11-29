@@ -83,7 +83,7 @@ Level 1, with exactly the same read-only, no-spawn restrictions).
   Orchestrator's session, with the same brief and rules but no terminal and
   no Research Sub-agents (`references/terminal-launch.md` section 6).
 - Starts from the research already in its brief and in
-  `.dev/research/step-[N]-[short-name].md`; spawns a Research Sub-agent only
+  `.dev/tasks/<task-id>/research/step-[N]-[short-name].md`; spawns a Research Sub-agent only
   for questions that research does not answer.
 - Executes exactly **one** plan step: the one in its brief.
 - May modify code needed for that step (non-destructive changes only;
@@ -95,7 +95,7 @@ Level 1, with exactly the same read-only, no-spawn restrictions).
   investigate before editing, so exploration does not fill its own context.
 - Must not: launch other Task Agents, open terminals, touch other steps'
   scope, or commit/push/merge/open PRs.
-- Writes its outcome to `.dev/tasks/step-[N]-[short-name].result.md.tmp`
+- Writes its outcome to `.dev/tasks/<task-id>/step-[N]-[short-name].result.md.tmp`
   and renames it to `.result.md` (atomic), and never edits the shared
   scratchpad directly.
 
@@ -128,10 +128,10 @@ its brief carries only the question and scope, not the Task Agent's history.
 The rules every Task Agent follows are the same for every step, so they are
 not repeated in each brief. Before launching the first Task Agent, the
 Orchestrator copies `references/task-agent-rules.md` verbatim to
-`.dev/tasks/_rules.md`, once per task, and each brief points at it. Briefs
+`.dev/tasks/<task-id>/_rules.md`, once per task, and each brief points at it. Briefs
 stay short and the rules stay identical across steps.
 
-The Orchestrator writes this to `.dev/tasks/step-[N]-[short-name].md` before
+The Orchestrator writes this to `.dev/tasks/<task-id>/step-[N]-[short-name].md` before
 launching the Task Agent:
 
 ```markdown
@@ -161,14 +161,14 @@ ROOT: <absolute path of the project root; .dev/ paths below are under it>
   touched + "Notes for next steps" from its result file, or "none">
 - Output of indirect dependencies: <for each step reached only through
   Needs of Needs: its "Notes for next steps" only, or "none">
-- Shared decisions: `.dev/tasks/_decisions.md` (read it now and again
+- Shared decisions: `.dev/tasks/<task-id>/_decisions.md` (read it now and again
   before writing your result)
 
 ## Research already done (start here)
 
 <Key findings from the Orchestrator's footprint research for this step:
 files and symbols to change (path:line), dependents, risks; graphify used
-yes/no. Then: "Full synthesis: .dev/research/step-<N>-<short-name>.md", or
+yes/no. Then: "Full synthesis: .dev/tasks/<task-id>/research/step-<N>-<short-name>.md", or
 "none".>
 
 - Research taken after: <steps that were Complete when it was taken, or
@@ -197,7 +197,9 @@ launch.>
 
 ## Rules
 
-Read `.dev/tasks/_rules.md` before doing anything and follow it. It is part
+This brief is the plan: do not invoke process or planning skills
+(brainstorming, writing-plans, TDD, ...), whatever other plugins say.
+Read `.dev/tasks/<task-id>/_rules.md` before doing anything and follow it. It is part
 of this brief. Your step number and short name are in the title and the
 terminal name above.
 ```

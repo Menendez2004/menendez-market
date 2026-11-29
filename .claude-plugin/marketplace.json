@@ -10,21 +10,21 @@
   "plugins": [
     {
       "name": "dev-orchestrator",
-      "source": "./",
+      "source": "./plugins/skills/dev-orchestrator",
       "description": "Human-in-the-loop orchestrator for multi-step dev tasks. A UserPromptSubmit hook routes prompts that ask for a plan or multi-step work (and plan mode, except plain questions) to the skill. Adopts the Lead's plan, or has orch-planner (Opus) draft one whose open points are decisions with 2-4 options, asked with AskUserQuestion, never left as open questions. A four-agent round table (orch-panelist, Sonnet: architecture, security, performance/ops, pragmatism) then reviews every decision: keep with reasons, or another path with why and how it was reached; the Lead picks and approves. Then maps dependencies, asks single session vs multi-agent, and runs each step through a Task Agent in its own terminal and git worktree (Opus; small inline steps on Sonnet), with read-only orch-researcher (Sonnet) and orch-scout (Haiku). Never runs tests, commits each step as the logged-in user with Conventional Commits, never pushes, and escalates every ambiguity to the Lead.",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "author": {
         "name": "Menendez2004"
       },
       "strict": false,
       "skills": [
-        "./plugins/skills/dev-orchestrator"
+        "./"
       ],
       "agents": [
-        "./plugins/skills/dev-orchestrator/agents/orch-planner.md",
-        "./plugins/skills/dev-orchestrator/agents/orch-panelist.md",
-        "./plugins/skills/dev-orchestrator/agents/orch-researcher.md",
-        "./plugins/skills/dev-orchestrator/agents/orch-scout.md"
+        "./agents/orch-planner.md",
+        "./agents/orch-panelist.md",
+        "./agents/orch-researcher.md",
+        "./agents/orch-scout.md"
       ],
       "hooks": {
         "UserPromptSubmit": [
@@ -32,7 +32,19 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/plugins/skills/dev-orchestrator/hooks/route_prompt.py\"",
+                "command": "sh -c 'p=$(command -v python3 || command -v python) || { echo \"dev-orchestrator: python3 not found, hook route_prompt.py skipped\" >&2; exit 1; }; exec \"$p\" \"$0\"' \"${CLAUDE_PLUGIN_ROOT}/hooks/route_prompt.py\"",
+                "timeout": 10
+              }
+            ]
+          }
+        ],
+        "SessionStart": [
+          {
+            "matcher": "compact|resume",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "sh -c 'p=$(command -v python3 || command -v python) || { echo \"dev-orchestrator: python3 not found, hook resume_session.py skipped\" >&2; exit 1; }; exec \"$p\" \"$0\"' \"${CLAUDE_PLUGIN_ROOT}/hooks/resume_session.py\"",
                 "timeout": 10
               }
             ]
@@ -43,7 +55,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/plugins/skills/dev-orchestrator/hooks/close_session.py\"",
+                "command": "sh -c 'p=$(command -v python3 || command -v python) || { echo \"dev-orchestrator: python3 not found, hook close_session.py skipped\" >&2; exit 1; }; exec \"$p\" \"$0\"' \"${CLAUDE_PLUGIN_ROOT}/hooks/close_session.py\"",
                 "timeout": 10
               }
             ]
@@ -63,7 +75,7 @@
     },
     {
       "name": "qa",
-      "source": "./",
+      "source": "./plugins/skills/qa",
       "description": "QA agent suite: qa-orchestrator runs QA sessions (spawns test agents in parallel, collects results, triages bugs, generates reports); qa-happy-path tests the main UI flows with Playwright; qa-api-adversary tries to break the API (auth, input validation, duplicates, race conditions, malformed requests); qa-debugger applies minimal fixes for reported bugs; qa-personality-builder creates project-specific QA personalities. Installed together so the orchestrator always has the agents it spawns. Trigger with /qa-orchestrator, \"run QA\", \"start QA session\" or \"test the PR\".",
       "version": "1.0.0",
       "author": {
@@ -71,11 +83,11 @@
       },
       "strict": false,
       "skills": [
-        "./plugins/skills/qa/qa-orchestrator",
-        "./plugins/skills/qa/qa-happy-path",
-        "./plugins/skills/qa/qa-api-adversary",
-        "./plugins/skills/qa/qa-debugger",
-        "./plugins/skills/qa/qa-personality-builder"
+        "./qa-orchestrator",
+        "./qa-happy-path",
+        "./qa-api-adversary",
+        "./qa-debugger",
+        "./qa-personality-builder"
       ],
       "keywords": [
         "qa",
@@ -96,7 +108,7 @@
     },
     {
       "name": "unit-test-generator",
-      "source": "./",
+      "source": "./plugins/skills/unit-test-generator",
       "description": "Generate strict, isolated unit tests that follow the repo's own runner, mocking library and factories. Test data comes from Faker or existing factories (never hand-written objects), collaborators are mocked with the repo's mocking framework, data and time are seeded and deterministic, and every suite covers happy paths, branches, invalid input, boundaries, errors and side effects with the AAA pattern, and requires at least 90% line, statement, branch and function coverage on the unit under test. Never changes production code; reports suspected bugs instead. Trigger on \"write unit tests for\", \"generate tests\", \"add test coverage\", \"refactor these tests\", or /unit-test-generator.",
       "version": "1.0.0",
       "author": {
@@ -104,7 +116,7 @@
       },
       "strict": false,
       "skills": [
-        "./plugins/skills/unit-test-generator"
+        "./"
       ],
       "keywords": [
         "testing",
@@ -116,7 +128,7 @@
     },
     {
       "name": "api-handoff",
-      "source": "./",
+      "source": "./plugins/skills/api-handoff",
       "description": "Write and implement API handoff documents (Markdown) between frontend and backend. Backend → Frontend: documents the endpoint the frontend must consume. Frontend → Backend: specifies the endpoint the backend must build. Every endpoint gets its purpose, method and full path, auth, params, headers, the exact request body (field table + JSON example that must match), every success and error response, side effects and testable acceptance criteria, all extracted from real code (never invented; unknowns become TBD + open questions). Uses a fixed template with YAML front matter and ships a validator script, so any other Claude session can implement the handoff exactly and report contract mismatches. Trigger on \"handoff\", \"write a handoff for the frontend\", \"handoff to backend\", \"implement this handoff\", or /api-handoff.",
       "version": "1.0.0",
       "author": {
@@ -124,7 +136,7 @@
       },
       "strict": false,
       "skills": [
-        "./plugins/skills/api-handoff"
+        "./"
       ],
       "keywords": [
         "handoff",
@@ -137,7 +149,7 @@
     },
     {
       "name": "endpoint-security-audit",
-      "source": "./",
+      "source": "./plugins/skills/endpoint-security-audit",
       "description": "White-box security audit of an API's endpoints and the functions behind them. Builds a route map (method, full path, handler, middleware chain, auth) with a bundled route-inventory script, then traces every request input through the handler and every service, repository and helper it calls, checking broken authentication, object- and function-level authorization (BOLA/IDOR, BFLA), SQL/NoSQL/command injection, path traversal and unsafe uploads, SSRF, mass assignment, data and server-path exposure, rate limits and money-flow logic (negative amounts, races, idempotency). Every finding has file:line evidence, the triggering request, severity, OWASP API Top 10 + CWE mapping and a concrete fix; uncertain items are listed separately. Static and read-only: never attacks a running system. Each report is saved to .dev/security/YYYY-MM-DD-<scope>.md (the folder is created if missing) and never committed. Trigger on \"audit the endpoints\", \"security review of the API\", \"is this route safe\", \"audita los endpoints\", \"revisa la seguridad de las rutas\", or /endpoint-security-audit.",
       "version": "1.0.1",
       "author": {
@@ -145,7 +157,7 @@
       },
       "strict": false,
       "skills": [
-        "./plugins/skills/endpoint-security-audit"
+        "./"
       ],
       "keywords": [
         "security",
@@ -159,7 +171,7 @@
     },
     {
       "name": "code-pattern-review",
-      "source": "./",
+      "source": "./plugins/skills/code-pattern-review",
       "description": "Reviews a file or folder to check whether it follows the conventions of the design or architectural pattern it is meant to use (layered, MVC, MVVM, Clean, Hexagonal, feature modules, CQRS, Repository, Redux, GoF patterns...) and the SOLID principles. The expected pattern is never assumed: it comes from the user, the repo's docs or lint boundaries, the framework, or the repo's own convention, and its source is stated. When the code does not follow it, identifies the pattern it actually uses (including anti-patterns such as big ball of mud, god object, fat controller or anemic model) with file:line evidence, says whether the drift is deliberate or accidental, and recommends incremental improvements grouped into quick wins, planned refactors and strategic moves. Also inventories technical debt (design, code, tests, dependencies, docs, build/config) with a bundled scanner, each item with interest, effort and priority. Read-only: never edits code during the review. Each report is saved to .dev/pattern-review/YYYY-MM-DD-<scope>.md (the folder is created if missing) and never committed. Trigger on \"review the architecture\", \"does this follow the pattern\", \"¿cumple SOLID?\", \"revisa el patrón de esta carpeta\", \"qué deuda técnica tiene\", or /code-pattern-review.",
       "version": "1.0.0",
       "author": {
@@ -167,7 +179,7 @@
       },
       "strict": false,
       "skills": [
-        "./plugins/skills/code-pattern-review"
+        "./"
       ],
       "keywords": [
         "architecture",
@@ -180,7 +192,7 @@
     },
     {
       "name": "merge-readiness-review",
-      "source": "./",
+      "source": "./plugins/skills/merge-readiness-review",
       "description": "Evaluates whether the code about to be merged into a target branch (named by the user: the current branch, another branch or a PR as the source) works against that branch as it is now, without conflicts and without breaking other flows. Fetches the target fresh, simulates the merge in a temporary git worktree (never touches the user's tree or branches), runs the repo's own checks (install, typecheck, lint, build, tests) on the target alone as a baseline and on the merged result, and classifies every failure as regression, pre-existing, fixed or not verified. Finds textual conflicts and semantic ones (the target renamed, removed or changed something the incoming code relies on, or vice versa, colliding migrations), and traces the blast radius: every caller, route, consumer, contract, migration, config key and dependency the change touches, in the merged tree, each marked as verified by a check, by reading, or unverified. Also suggests the existing endpoints to check, prioritized (P1 removed/re-pathed or handler edited, P2/P3 reached through imports, GLOBAL smoke tests when middleware or bootstrap changed, new endpoints apart), each with full path, flow, why, what to check, a ready-to-run request and test coverage; a bundled endpoint_impact.py walks the import graph from the diff to the route files. STRICT RULE: when the ponytail code-minimalism skill is available it is always loaded and applied to the incoming diff and to any fix (never installed; never removes validation, security or tests). Verdict: Ready / Ready with conditions / Not ready, with file:line evidence. Bundles a merge_probe.py script (merge base, ahead/behind, conflicts via merge-tree, overlap, risk signals, detected check commands). Never merges, pushes, rebases or commits. Each report is saved to .dev/merge-review/YYYY-MM-DD-<source>-into-<target>.md (the folder is created if missing) and never committed. Trigger on \"¿esto se puede mergear a develop?\", \"evalúa mi rama contra main\", \"revisa el PR 42 contra release\", \"is this safe to merge into main?\", or /merge-readiness-review.",
       "version": "1.1.0",
       "author": {
@@ -188,7 +200,7 @@
       },
       "strict": false,
       "skills": [
-        "./plugins/skills/merge-readiness-review"
+        "./"
       ],
       "keywords": [
         "merge",

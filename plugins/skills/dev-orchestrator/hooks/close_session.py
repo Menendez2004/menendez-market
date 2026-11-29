@@ -24,7 +24,12 @@ import sys
 import time
 
 CLOSING_STATUSES = {"complete", "failed", "blocked"}
-STATUS = re.compile(r"^\s*-?\s*Status:\s*\**\s*(\w+)", re.IGNORECASE | re.MULTILINE)
+# Exactly one filled-in status on the line: the unfilled template line
+# "- Status: Complete | Blocked | Failed" must not count as a result.
+STATUS = re.compile(
+    r"^\s*-?\s*Status:\s*\**\s*(Complete|Blocked|Failed)\s*\**\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
 # Seconds between the turn ending and the session closing, so Claude Code
 # finishes its own Stop handling first.
 GRACE_SECONDS = 2

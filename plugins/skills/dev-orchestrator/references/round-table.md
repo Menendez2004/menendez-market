@@ -32,8 +32,9 @@ lens:
 
 ## 3. Brief file
 
-Before round 1 the Orchestrator writes
-`.dev/round-table/<plan-file-name>/brief.md` (create the directory), so
+Before round 1 the Orchestrator writes (in plan mode: keeps in the
+conversation, section 7)
+`.dev/tasks/<task-id>/round-table/brief.md` (create the directory), so
 every panelist reads the same input and each `Agent` prompt stays short:
 
 ```markdown
@@ -65,7 +66,7 @@ Plan: <absolute path of .dev/plans/<file>.md>
    message** (four `Agent` calls, `run_in_background: false` is fine since
    the next step needs all four). Prompt: "Lens: <seat and lens>. Round 1.
    Round-table brief: <absolute path>. Project root: <ROOT>." Save each
-   reply to `.dev/round-table/<plan>/r1-p<N>.md`.
+   reply to `.dev/tasks/<task-id>/round-table/r1-p<N>.md`.
 2. **Round 2 -- debate, only where they disagree.** An item is unanimous
    when all four say keep, or all four say change and propose the same
    path. For every non-unanimous item, launch the four again in one
@@ -92,7 +93,7 @@ Write this section into the plan file, after `## Lead decisions`:
 
 - Panel: P1 architecture, P2 security, P3 performance/ops, P4 pragmatism (orch-panelist, Sonnet)
 - Rounds: <1 | 2 (on D#, C#)>
-- Files: .dev/round-table/<plan>/
+- Files: .dev/tasks/<task-id>/round-table/
 
 ### D1: <title> -- Lead chose: <option>
 - Verdict: Keep (4/4) | Change (3/4) | Split (2/2)
@@ -119,11 +120,26 @@ Then:
 
 1. Log every answer in the plan's `## Lead decisions` (marked
    `after round table`), in the scratchpad's `Decisions Log` and in
-   `.dev/tasks/_decisions.md`.
+   `.dev/tasks/<task-id>/_decisions.md`.
 2. If an adopted path changes steps, re-brief `orch-planner` with the
    current plan and the adopted paths, to revise **only** the affected
    steps (the Orchestrator never rewrites steps itself). Update the same
-   plan file.
+   plan file. If the revision returns **new** decisions (D# not seen
+   before), ask them exactly like `SKILL.md` step 3, then run one round of
+   the panel on those new items only (same seats, brief limited to them)
+   and review them as in this section. Items already reviewed are not sent
+   again.
 3. Ask for approval of the plan as it now stands ("Approve the plan" /
    "Request changes"). Only an approved plan continues to the dependency
-   map (`SKILL.md` step 4).
+   map (`SKILL.md` step 5).
+
+## 7. In plan mode
+
+Plan mode cannot write files, but every agent here is read-only, so the
+round table still runs. Keep the brief in the conversation and pass it
+**inline** in each panelist's prompt (the full brief text instead of its
+path); the panelists' replies stay in the conversation. The plan shown in
+`ExitPlanMode` includes the `## Round table` section, and approving it
+there is the Lead's approval. Right after plan mode exits, write the brief,
+the replies, the plan file, the scratchpad and `_decisions.md`
+(`references/execution-modes.md` -> "Plan mode").

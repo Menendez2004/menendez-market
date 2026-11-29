@@ -42,6 +42,11 @@ Classify the task as **simple** if ALL hold:
 
 Otherwise it is **complex**. When in doubt, classify as complex.
 
+A one-step plan (a simple task, or a Lead-provided plan with a single
+step) has nothing to schedule: skip the dependency map and the mode
+question, run it in single-session mode, and say so to the Lead ("one
+step: running it here"). The Lead can still ask for a Task Agent.
+
 A simple task becomes a one-step plan (`Source: Orchestrator, simple task`),
 saved to `.dev/plans/` like any plan the Orchestrator creates (see "Saving
 the plan" below).
@@ -78,10 +83,11 @@ what one Task Agent receives.
 Every plan the Orchestrator creates (a Planner draft or a one-step plan
 for a simple task) is saved as its own file:
 
-- Path: `.dev/plans/<YYYY-MM-DD>-<short-name>.md`, relative to the project
-  root (kebab-case short name, e.g. `2026-10-06-rate-limit.md`). Create
-  `.dev/plans/` if it does not exist. If the name is taken by another task,
-  add a suffix (`-2`).
+- Path: `.dev/plans/<task-id>.md`, where the task ID is
+  `<YYYY-MM-DD>-<short-name>` (kebab-case, e.g. `2026-10-06-rate-limit`),
+  relative to the project root. Create `.dev/plans/` if it does not exist.
+  If the ID is taken by another task, add a suffix (`-2`) to the ID itself,
+  so the plan file and `.dev/tasks/<task-id>/` keep the same name.
 - When: as soon as the Planner Agent returns, before any other step. If the
   session is in plan mode (which cannot write files), write it as soon as
   plan mode exits; with Claude Code's plan approval, that is when the Lead
@@ -128,6 +134,27 @@ here (`rules/critical-decisions-as-options.md`).
 The scratchpad's `## Plan` section holds the same numbered steps plus a
 `File: .dev/plans/<file>` line, so a resumed session can find it.
 
+## Plan mode
+
+Plan mode cannot write files, so nothing can be on disk until it exits.
+In plan mode:
+
+- Run intake, the Planner, the decisions (step 3) and the round table
+  (step 4) as usual: every agent involved is read-only. Keep the state in
+  the conversation instead of the scratchpad: Task-ID, phase, the
+  decisions and their answers, the round-table brief (passed inline to the
+  panelists, `references/round-table.md` section 7) and their replies.
+- Do not check `.gitignore`, write `_decisions.md`, the round-table files,
+  the plan file or the scratchpad yet.
+- Present the final plan, with `## Lead decisions` and `## Round table`,
+  through `ExitPlanMode`; the Lead's approval there is the plan approval.
+- Right after plan mode exits, before anything else: record `Start` and
+  `Dirty at start`, check `.gitignore`, then write the plan file, the
+  scratchpad (`Phase: map`), `_decisions.md` and the round-table files,
+  and continue with the dependency map.
+- A Lead reply inside plan mode ("ok, option 2") continues the running
+  workflow: never restart the Planner for it.
+
 ## 4. Execution-mode routing
 
 After intake/planning the Orchestrator always asks the mandatory question
@@ -139,14 +166,14 @@ using that mode because the Lead said so, and starts without asking.
 
 - **Single session** -> the Orchestrator executes each step in order itself,
   updating the scratchpad after each, then runs the final checks once. It
-  starts each step from `.dev/research/` and may use read-only Research
+  starts each step from `.dev/tasks/<task-id>/research/` and may use read-only Research
   Sub-agents for anything that research does not answer
   (`references/agent-hierarchy.md`).
 - **Multi-agent** -> dependency-driven: the Orchestrator launches every
   ready step (`references/parallelization.md` section 3), and for each one:
-  1. writes the brief `.dev/tasks/step-[N]-[short-name].md`
+  1. writes the brief `.dev/tasks/<task-id>/step-[N]-[short-name].md`
      (template in `references/agent-hierarchy.md`), including the key
-     findings from `.dev/research/step-[N]-[short-name].md`,
+     findings from `.dev/tasks/<task-id>/research/step-[N]-[short-name].md`,
   2. starts the Task Agent on that brief: in a new terminal named
      `orch-s[N]-[short-name]` in the user's terminal app, or inline for a
      step marked `inline` (`references/terminal-launch.md`),

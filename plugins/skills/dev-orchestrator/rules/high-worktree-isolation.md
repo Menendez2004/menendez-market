@@ -40,7 +40,7 @@ never saw its partial edits.
   `<parent>/.<project>-orch/`, and are named like the step's terminal
   (`orch-s<N>-<short-name>`).
 - A Task Agent edits files only inside its worktree. It writes only its
-  result file under `ROOT/.dev/tasks/`, and only reads other `ROOT` paths
+  result file under `ROOT/.dev/tasks/<task-id>/`, and only reads other `ROOT` paths
   (ignored files such as the graph or generated code).
 - Only `Complete` steps are integrated, one at a time: patch from the
   worktree, ownership check against the step's owned files, `git apply
