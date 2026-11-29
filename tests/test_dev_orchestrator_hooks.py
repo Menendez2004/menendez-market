@@ -219,6 +219,10 @@ class RoutingCorpus(unittest.TestCase):
         'Do these:\n1. Add the expenses table.\n2. Create the endpoint.',
         '1. Implementar el login\n2. Conectar con la API',
         'step 1: add the schema\nstep 2: add the route',
+        # Noun-style steps under a bare "Plan:" header (routed in 1.11.2).
+        'Plan:\n1. Prisma schema for transactions\n2. Auth module with JWT',
+        'Plan:\n- [ ] Prisma schema\n- [ ] JWT auth module',
+        'Plan: 1. Prisma schema 2. Auth module with JWT',
     ]
     SILENT = [
         'Plan:\n- comida 200\n- transporte 80',

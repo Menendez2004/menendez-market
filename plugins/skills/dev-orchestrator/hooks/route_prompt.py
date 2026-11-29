@@ -14,7 +14,8 @@ running a multi-step task, or explicitly orchestrating one. Stays silent for:
   and this session invoked the skill, or (in plan mode, where nothing is on
   disk yet) the skill was invoked after the last `ExitPlanMode`.
 
-It also routes a plan the Lead pastes in ("Plan: 1. ... 2. ...", or a list
+It also routes a plan the Lead pastes in ("Plan:" followed by two or more
+numbered or checkbox items, whatever they start with, or a list
 of two or more numbered or checkbox steps that start with a work verb:
 "1. add ... 2. migrate ..."), which the skill adopts as is. A list alone
 does not route a fix request ("fix these two bugs: 1. ... 2. ...") or
@@ -89,6 +90,8 @@ LEAD_PLAN_HEADER = re.compile(
 # Any list item after a header, bullets included; inline "1. a 2. b" too.
 _ANY_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*](?:\s*\[[ xX]\])?)\s+(\S[^\n]*)", re.MULTILINE)
 _INLINE_ITEM = re.compile(r"\s+(?=\d+[.)]\s)")
+# Numbered or checkbox items only, not plain bullets.
+_STEP_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*]\s*\[[ xX]\])\s+\S", re.MULTILINE)
 # ...or a list of steps: numbered or checkbox lines, at least two of them
 # starting with a work verb. Bug lists ("1. total shows NaN") and build
 # output ("1) src/a.ts") do not.
@@ -172,15 +175,21 @@ def is_step_list(text: str) -> bool:
 
 
 def has_plan_header(text: str) -> bool:
-    # "plan to/para ...:" states an intent and routes as it is. A bare
+    # "plan to/para ...:" states an intent and routes as it is. Under a
+    # bare "Plan:", two or more numbered or checkbox items route whatever
+    # words they start with, since steps are often noun phrases
+    # ("1. Prisma schema 2. Auth module with JWT"). Otherwise a bare
     # "Plan:" or "plan for/de ...:" is also how budgets, pricing and feature
-    # lists read, so at least one step after it must start with a work verb
-    # that is not a feature word. Without list markers, its lines are the
-    # steps ("Plan:\nadd the schema, then the route").
+    # lists read ("Plan:\n- comida 200"), so at least one step after it must
+    # start with a work verb that is not a feature word. Without list
+    # markers, its lines are the steps ("Plan:\nadd the schema, then the route").
     for header in LEAD_PLAN_HEADER.finditer(text):
-        if (header.group(1) or "").lower() in ("to", "para"):
+        qualifier = (header.group(1) or "").lower()
+        if qualifier in ("to", "para"):
             return True
         rest = _INLINE_ITEM.sub("\n", text[header.end():])
+        if not qualifier and len(_STEP_ITEM.findall(rest)) >= 2:
+            return True
         steps = _ANY_ITEM.findall(rest) or [line for line in rest.splitlines() if line.strip()]
         if any(starts_with_verb(step, features_count=False) for step in steps):
             return True
