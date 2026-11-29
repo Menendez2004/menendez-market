@@ -12,7 +12,7 @@
       "name": "dev-orchestrator",
       "source": "./plugins/skills/dev-orchestrator",
       "description": "Human-in-the-loop orchestrator for multi-step dev tasks. A UserPromptSubmit hook routes prompts that ask for a plan or multi-step work (and plan mode, except plain questions) to the skill. Adopts the Lead's plan, or has orch-planner (Opus) draft one whose open points are decisions with 2-4 options, asked with AskUserQuestion, never left as open questions. A four-agent round table (orch-panelist, Sonnet: architecture, security, performance/ops, pragmatism) then reviews every decision: keep with reasons, or another path with why and how it was reached; the Lead picks and approves. Then maps dependencies, asks single session vs multi-agent, and runs each step through a Task Agent in its own terminal and git worktree (Opus; small inline steps on Sonnet), with read-only orch-researcher (Sonnet) and orch-scout (Haiku). Never runs tests, commits each step as the logged-in user with Conventional Commits, never pushes, and escalates every ambiguity to the Lead.",
-      "version": "1.11.2",
+      "version": "1.11.3",
       "author": {
         "name": "Menendez2004"
       },
