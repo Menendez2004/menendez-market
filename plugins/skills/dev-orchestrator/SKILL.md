@@ -14,7 +14,7 @@ metadata:
   category: assistant
   tags: [orchestration, hitl, planning, workflow, multi-agent, round-table, graphify, ponytail]
   status: stable
-  version: 1.11.1
+  version: 1.11.2
 user-invocable: true
 argument-hint: "<task description and/or plan>"
 ---

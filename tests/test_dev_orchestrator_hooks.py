@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -24,9 +25,29 @@ def load(name: str):
 route = load("route_prompt")
 close = load("close_session")
 
-SKILL_CALL = '{"type":"tool_use","name":"Skill","input":{"skill":"dev-orchestrator"}}'
-SLASH = '{"message":{"content":"<command-name>/dev-orchestrator</command-name>"}}'
-EXIT_PLAN = '{"type":"tool_use","name":"ExitPlanMode","input":{}}'
+def assistant_tool(name: str, tool_input: dict) -> str:
+    block = {"type": "tool_use", "id": "t1", "name": name, "input": tool_input}
+    return json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [block]}})
+
+
+def user_text(text: str) -> str:
+    return json.dumps({"type": "user", "message": {"role": "user", "content": text}})
+
+
+def tool_result(text: str) -> str:
+    block = {"type": "tool_result", "tool_use_id": "t1", "content": text}
+    return json.dumps({"type": "user", "message": {"role": "user", "content": [block]}})
+
+
+SKILL_CALL = assistant_tool("Skill", {"skill": "dev-orchestrator"})
+SLASH = user_text(
+    "<command-message>dev-orchestrator</command-message>\n"
+    "<command-name>/dev-orchestrator</command-name>\n<command-args>plan it</command-args>"
+)
+EXIT_PLAN = assistant_tool("ExitPlanMode", {"plan": "..."})
+MENTION_IN_TOOL_RESULT = tool_result("docs: type <command-name>/dev-orchestrator</command-name> to start")
+MENTION_IN_PASTE = user_text("the README says: <command-name>/dev-orchestrator</command-name> starts it")
+MENTION_IN_READ = assistant_tool("Read", {"file_path": "/x/dev-orchestrator/SKILL.md"})
 
 
 def run_hook(name: str, payload: dict, env: dict | None = None) -> str:
@@ -59,6 +80,8 @@ class RoutePatterns(unittest.TestCase):
         "Here is the plan:\n1. add the schema\n2. add the route",
         "1. add prisma schema\n2. add the endpoint\n3. update the form",
         "- [ ] add schema\n- [ ] add route",
+        "1. agrega el esquema de prisma\n2. crea el endpoint",
+        "Do this:\n1) migrate the users table\n2) update the API\n3) the docs",
     ]
     SILENT = [
         "build the multi-step form",
@@ -72,6 +95,12 @@ class RoutePatterns(unittest.TestCase):
         "rename the plan it's on to Pro",
         "/dev-orchestrator do this",
         "fix the typo in the 2.5 release notes",
+        "fix these two bugs:\n1. total shows NaN\n2. sync button disabled offline",
+        "1. total shows NaN\n2. sync button disabled offline",
+        "build failed:\n1) src/a.ts\n2) src/b.ts\n3) src/c.ts",
+        "1. add the schema\n2. add the route\nTypeError: cannot read properties of undefined",
+        "why does this fail?\n1. add item\n2. remove item",
+        "arregla esto:\n1. agrega validacion\n2. crea el test",
     ]
 
     def test_routes(self):
@@ -131,6 +160,18 @@ class RouteSessionState(unittest.TestCase):
 
     def test_plan_mode_after_exit_plan_mode_routes(self):
         self.assertTrue(self.routes("add a cache layer", [SLASH, EXIT_PLAN], "done", mode="plan"))
+
+    def test_mentions_are_not_invocations(self):
+        for mention in (MENTION_IN_TOOL_RESULT, MENTION_IN_PASTE, MENTION_IN_READ):
+            with self.subTest(mention=mention[:60]):
+                self.assertTrue(self.routes("plan the billing refactor", [mention], "executing"))
+
+    def test_long_transcript_stays_fast(self):
+        filler = tool_result("x" * 2000)
+        lines = [SKILL_CALL] + [filler] * 25000  # about 50 MB
+        start = time.monotonic()
+        self.assertFalse(self.routes("plan it again with option 2", lines, "executing"))
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_task_agent_is_never_routed(self):
         payload = {"prompt": "plan the auth refactor", "cwd": str(self.root)}

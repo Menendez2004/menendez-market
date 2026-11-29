@@ -14,8 +14,11 @@ running a multi-step task, or explicitly orchestrating one. Stays silent for:
   and this session invoked the skill, or (in plan mode, where nothing is on
   disk yet) the skill was invoked after the last `ExitPlanMode`.
 
-It also routes a plan the Lead pastes in ("Plan: 1. ... 2. ...", or two or
-more numbered or checkbox lines), which the skill adopts as is. Once a task
+It also routes a plan the Lead pastes in ("Plan: 1. ... 2. ...", or a list
+of two or more numbered or checkbox steps that start with a work verb:
+"1. add ... 2. migrate ..."), which the skill adopts as is. A list alone
+does not route a fix request ("fix these two bugs: 1. ... 2. ...") or
+pasted errors and build output. Once a task
 reaches `Phase: done`, the next request routes again.
 
 In plan mode it routes everything except plain questions. It only adds
@@ -81,12 +84,45 @@ LEAD_PLAN_HEADER = re.compile(
     r"(?:the|my|our|el|mi|nuestro)\s+)?plan\s*:\s*(?:$|\n|\d+[.)]\s|[-*]\s|paso\s+1|step\s+1)",
     re.IGNORECASE | re.MULTILINE,
 )
-# ...or two or more numbered or checkbox lines.
-LIST_LINE = re.compile(r"^\s*(?:\d+[.)]|[-*]\s*\[[ xX]\])\s+\S", re.MULTILINE)
+# ...or a list of steps: numbered or checkbox lines, at least two of them
+# starting with a work verb. Bug lists ("1. total shows NaN") and build
+# output ("1) src/a.ts") do not.
+LIST_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*]\s*\[[ xX]\])\s+(\S[^\n]*)", re.MULTILINE)
+STEP_VERB = re.compile(
+    r"(?:add|create|implement|migrate|build|write|update|refactor|move|rename|remove"
+    r"|delete|replace|extract|introduce|wire|set\s+up|setup|configure|integrate|define"
+    r"|expose|split|convert|port|generate|deprecate|drop|install|upgrade|document"
+    r"|connect|hook\s+up|design|scaffold|seed|enable|support"
+    r"|agrega|agregar|anade|anadir|crea|crear|implementa|implementar|migra|migrar"
+    r"|mueve|mover|renombra|renombrar|elimina|eliminar|borra|borrar|reemplaza"
+    r"|reemplazar|extrae|extraer|configura|configurar|integra|integrar|define|definir"
+    r"|actualiza|actualizar|refactoriza|refactorizar|conecta|conectar|genera|generar"
+    r"|escribe|escribir|instala|instalar|documenta|documentar|divide|dividir"
+    r"|convierte|convertir|disena|disenar|habilita|habilitar)\b",
+    re.IGNORECASE,
+)
+# A list is not a plan when the prompt asks to fix or debug something, or
+# carries an error, a stack trace or tool output.
+FIX_START = re.compile(
+    r"^(?:please\s+|por\s+favor\s+)?(?:fix|debug|why|arregla|corrige|depura|repara|por\s*que)\b",
+    re.IGNORECASE,
+)
+ERROR_MARKERS = re.compile(
+    r"Traceback \(most recent call last\)|\b\w*(?:Error|Exception)\b:|\berror\s+TS\d+"
+    r"|^\s+at\s+\S+.*:\d+(?::\d+)?\)?$|\bnpm\s+ERR!|\bFAILED\b|\bpanicked\s+at\b",
+    re.MULTILINE,
+)
+
+
+def is_step_list(text: str) -> bool:
+    if FIX_START.match(text) or ERROR_MARKERS.search(text):
+        return False
+    items = LIST_ITEM.findall(text)
+    return len(items) >= 2 and sum(STEP_VERB.match(item) is not None for item in items) >= 2
 
 
 def is_lead_plan(text: str) -> bool:
-    return LEAD_PLAN_HEADER.search(text) is not None or len(LIST_LINE.findall(text)) >= 2
+    return LEAD_PLAN_HEADER.search(text) is not None or is_step_list(text)
 
 
 # The prompt explicitly does not want a plan.
@@ -110,12 +146,15 @@ WORK_REQUEST = re.compile(
     re.IGNORECASE,
 )
 
-# A Skill tool call, or the skill typed as a slash command.
-SKILL_INVOKED = re.compile(
-    rb'"skill"\s*:\s*"(?:dev-orchestrator:)?dev-orchestrator"'
-    rb"|<command-name>/?(?:dev-orchestrator:)?dev-orchestrator</command-name>"
+SKILL_NAMES = {"dev-orchestrator", "dev-orchestrator:dev-orchestrator"}
+# A slash command is recorded as a user message whose text begins with the
+# command tags; the name tag must be among them, not quoted further down.
+SLASH_COMMAND = re.compile(
+    r"\A\s*(?:<command-(?:message|args)>[^<]*</command-(?:message|args)>\s*)*"
+    r"<command-name>/?(?:dev-orchestrator:)?dev-orchestrator</command-name>"
 )
-EXIT_PLAN_MODE = re.compile(rb'"name"\s*:\s*"ExitPlanMode"')
+# Lines without these bytes are skipped without parsing them as JSON.
+_NEEDLES = (b"dev-orchestrator", b"ExitPlanMode")
 PHASE = re.compile(r"^\s*-\s*Phase:\s*(\S.*?)\s*$", re.MULTILINE)
 
 ROUTING = """<dev-orchestrator-routing>
@@ -152,15 +191,57 @@ def unfinished_task(root: str) -> bool:
     return bool(phase) and not phase.startswith(("done", "<"))
 
 
+def _blocks(message: dict) -> list:
+    content = message.get("content")
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}]
+    return content if isinstance(content, list) else []
+
+
+def classify(entry: dict) -> str:
+    # "invoked" for a real Skill tool call or a typed /dev-orchestrator,
+    # "exited" for an ExitPlanMode call, "" for anything else (tool results,
+    # pasted text or docs that merely mention the skill).
+    message = entry.get("message")
+    if not isinstance(message, dict):
+        return ""
+    kind = entry.get("type") or message.get("role")
+    for block in _blocks(message):
+        if not isinstance(block, dict):
+            continue
+        if kind == "assistant" and block.get("type") == "tool_use":
+            name = block.get("name")
+            if name == "ExitPlanMode":
+                return "exited"
+            skill = (block.get("input") or {}).get("skill")
+            if name == "Skill" and skill in SKILL_NAMES:
+                return "invoked"
+        elif kind == "user" and block.get("type") == "text":
+            if SLASH_COMMAND.match(block.get("text") or ""):
+                return "invoked"
+    return ""
+
+
 def last_offsets(transcript_path: str) -> tuple[int, int]:
-    # Offsets of the last skill invocation and the last ExitPlanMode call in
-    # the transcript (-1 when absent).
+    # Line numbers of the last skill invocation and the last ExitPlanMode
+    # call in the transcript (-1 when absent). Streams it line by line and
+    # parses only the lines that can match, so a long session stays fast.
+    invoked = exited = -1
     if not transcript_path or not os.path.isfile(transcript_path):
-        return -1, -1
+        return invoked, exited
     with open(transcript_path, "rb") as f:
-        data = f.read()
-    invoked = max((m.start() for m in SKILL_INVOKED.finditer(data)), default=-1)
-    exited = max((m.start() for m in EXIT_PLAN_MODE.finditer(data)), default=-1)
+        for number, line in enumerate(f):
+            if not any(needle in line for needle in _NEEDLES):
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            found = classify(entry) if isinstance(entry, dict) else ""
+            if found == "invoked":
+                invoked = number
+            elif found == "exited":
+                exited = number
     return invoked, exited
 
 
