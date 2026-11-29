@@ -108,10 +108,6 @@ class RoutePatterns(unittest.TestCase):
         "1. auth module: total shows NaN\n2. **sync** button disabled",
         # A plan pasted next to an error is skipped on purpose; /dev-orchestrator still works.
         "Error: sync failed\n1. add retry\n2. add backoff",
-        "the expense list is broken:\n1. Steps: add an expense offline\n2. Expected: update the total",
-        "bug report\n1. Repro: create a tx\n2. Actual: delete fails silently",
-        "1. Steps: add an expense offline\n2. Expected: update the total",
-        "la lista no funciona:\n1. agrega un gasto\n2. actualiza el total",
     ]
 
     def test_routes(self):
@@ -127,6 +123,37 @@ class RoutePatterns(unittest.TestCase):
     def test_plan_mode_routes_all_but_questions(self):
         self.assertTrue(route.should_route("add a cache layer", True))
         self.assertFalse(route.should_route("what does this function do?", True))
+
+
+class BugReportsVsFixPlans(unittest.TestCase):
+    """A bug report must not route; a plan to fix a bug must."""
+
+    BUG_REPORTS = [
+        "the expense list is broken:\n1. Steps: add an expense offline\n2. Expected: update the total",
+        "bug report\n1. Repro: create a tx\n2. Actual: delete fails silently",
+        "1. Steps: add an expense offline\n2. Expected: update the total",
+        "el total esta roto:\n1. Pasos: agrega un gasto\n2. Esperado: actualiza el total",
+        "the sync crashes:\n1. open the app offline\n2. the total is NaN",
+    ]
+    FIX_PLANS = [
+        "To stop the sync crashes:\n1. add retry with backoff\n2. add an idempotencyKey index",
+        "Here is the plan to fix the offline bug:\n1. add a sync queue\n2. update the Dexie schema",
+        "el sync falla, hay que:\n1. agrega reintentos\n2. crea un indice",
+        "the offline bug: we need to\n1. add a sync queue\n2. migrate the Dexie schema",
+        # A plan header routes even when its steps do not start with a verb.
+        "The plan for the offline bug:\n1. sync queue\n2. Dexie schema v3",
+        "Plan:\n1. add retry\n2. fix crash on sync",
+    ]
+
+    def test_bug_reports_do_not_route(self):
+        for prompt in self.BUG_REPORTS:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(route.should_route(prompt, False))
+
+    def test_fix_plans_route(self):
+        for prompt in self.FIX_PLANS:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(route.should_route(prompt, False))
 
 
 class RouteSessionState(unittest.TestCase):

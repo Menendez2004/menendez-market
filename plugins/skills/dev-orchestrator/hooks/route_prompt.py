@@ -77,11 +77,12 @@ PLAN_INTENT = re.compile(
     re.IGNORECASE | re.VERBOSE,
 )
 
-# A plan the Lead wrote: "Plan:" (or "here is the plan:") followed by a
-# step, a list marker or a line break...
+# A plan the Lead wrote: "Plan:", "here is the plan:" or "the plan to fix
+# X:" followed by a step, a list marker or a line break...
 LEAD_PLAN_HEADER = re.compile(
-    r"(?:^|[.!\n]\s*)(?:(?:here'?s|here\s+is|this\s+is|este\s+es|aqui\s+esta)\s+"
-    r"(?:the|my|our|el|mi|nuestro)\s+)?plan\s*:\s*(?:$|\n|\d+[.)]\s|[-*]\s|paso\s+1|step\s+1)",
+    r"(?:^|[.!\n]\s*)(?:(?:here'?s|here\s+is|this\s+is|este\s+es|aqui\s+esta)\s+)?"
+    r"(?:(?:the|my|our|el|mi|nuestro)\s+)?plan(?:\s+(?:to|for|para|de)\b[^:\n]{0,80})?"
+    r"\s*:\s*(?:$|\n|\d+[.)]\s|[-*]\s|paso\s+1|step\s+1)",
     re.IGNORECASE | re.MULTILINE,
 )
 # ...or a list of steps: numbered or checkbox lines, at least two of them
@@ -101,8 +102,11 @@ STEP_VERB = re.compile(
     r"|convierte|convertir|disena|disenar|habilita|habilitar)\b",
     re.IGNORECASE,
 )
-# A list is not a plan when the prompt asks to fix or debug something, or
-# carries an error, a stack trace or tool output.
+# A list is not a plan when the prompt starts by asking to fix or debug
+# something, or carries an error, a stack trace or tool output. Describing
+# a bug before the steps ("To stop the sync crashes: 1. add retry ...")
+# does not stop a list from routing: its items still need work verbs, and
+# bug-report labels ("Steps:", "Expected:") are not taken as scopes.
 FIX_START = re.compile(
     r"^(?:please\s+|por\s+favor\s+)?(?:fix|debug|why|arregla|corrige|depura|repara|por\s*que)\b",
     re.IGNORECASE,
@@ -124,14 +128,6 @@ _REPORT_LABEL = re.compile(
     r"|pasos?|reproducir|esperado|actual|observado|resultado)$",
     re.IGNORECASE,
 )
-# The intro of a bug report ("the expense list is broken:", "bug report").
-_BUG_INTRO = re.compile(
-    r"\b(?:bugs?|broken|not\s+working|doesn'?t\s+work|does\s+not\s+work|crash(?:es|ed|ing)?"
-    r"|regression|repro(?:duce)?|issue\s+report"
-    r"|roto|rota|no\s+funciona|falla|fallo|se\s+rompe|error\s+al)\b",
-    re.IGNORECASE,
-)
-
 
 def starts_with_verb(item: str) -> bool:
     item = _MARKUP.sub("", item).strip()
@@ -145,9 +141,6 @@ def starts_with_verb(item: str) -> bool:
 
 def is_step_list(text: str) -> bool:
     if FIX_START.match(text) or ERROR_MARKERS.search(text):
-        return False
-    first = LIST_ITEM.search(text)
-    if first and _BUG_INTRO.search(text[: first.start()]):
         return False
     items = LIST_ITEM.findall(text)
     return len(items) >= 2 and sum(starts_with_verb(item) for item in items) >= 2
