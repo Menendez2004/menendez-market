@@ -24,10 +24,12 @@ import sys
 import time
 
 CLOSING_STATUSES = {"complete", "failed", "blocked"}
-# Exactly one filled-in status on the line: the unfilled template line
-# "- Status: Complete | Blocked | Failed" must not count as a result.
+# One filled-in status word, optionally followed by free text such as
+# "Complete (owned files only)". The unfilled template line
+# "- Status: Complete | Blocked | Failed" must not count as a result, so the
+# status word may not be followed by "|" (or "/") and another choice.
 STATUS = re.compile(
-    r"^\s*-?\s*Status:\s*\**\s*(Complete|Blocked|Failed)\s*\**\s*$",
+    r"^\s*-?\s*\**Status(?::\**|\**:)\s*\**\s*(Complete|Blocked|Failed)\b\**(?!\s*[|/])[^\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 # Seconds between the turn ending and the session closing, so Claude Code

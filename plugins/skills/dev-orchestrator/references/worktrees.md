@@ -204,6 +204,7 @@ recorded in the scratchpad, never any other worktree:
 ```bash
 git -C "$ROOT" worktree remove --force "$WT"   # after integration, or when the Lead drops the step
 git -C "$ROOT" worktree prune                  # at the end of the task
+rm -f "$WTROOT"/_settings-s*.json              # this task's read-only permission files
 rmdir "$WTROOT" 2>/dev/null || true            # only if empty
 ```
 

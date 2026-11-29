@@ -82,8 +82,12 @@ step number and short name from your brief.
   briefs/results/research.
 - Do not edit .dev/orchestrator.md. When done (or blocked), write the
   result format to .dev/tasks/<task-id>/step-<N>-<short-name>.result.md.tmp, then
-  rename it to .dev/tasks/<task-id>/step-<N>-<short-name>.result.md (mv). Never write
-  the .result.md path directly.
+  rename it to .dev/tasks/<task-id>/step-<N>-<short-name>.result.md. Both are the
+  absolute paths under ROOT your brief gives, never relative ones. Rename
+  with exactly `mv '<result path>.tmp' '<result path>'` (single quotes, no
+  other options): that one command is pre-approved, any other `mv` is not.
+  Never write the .result.md path directly. Never edit permission or
+  settings files.
 - Renaming the result is your last action: end your turn right after it.
   A terminal session closes by itself once its result is written
   (Complete, Failed or Blocked), so anything you do after that is cut off.

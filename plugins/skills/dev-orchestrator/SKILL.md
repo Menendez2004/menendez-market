@@ -14,7 +14,7 @@ metadata:
   category: assistant
   tags: [orchestration, hitl, planning, workflow, multi-agent, round-table, graphify, ponytail]
   status: stable
-  version: 1.11.0
+  version: 1.11.1
 user-invocable: true
 argument-hint: "<task description and/or plan>"
 ---
@@ -50,8 +50,10 @@ parameter. Hierarchy is capped at 2 levels. Details and fallbacks:
 ## Workflow
 
 Every task has a `Task-ID` (`<YYYY-MM-DD>-<short-name>`) and its own
-folder `TASK_DIR=.dev/tasks/<task-id>/` for briefs, results, research,
-round table and `_decisions.md`. Update `Phase` in the scratchpad's
+folder `TASK_DIR="$ROOT/.dev/tasks/<task-id>"` for briefs, results,
+research, round table and `_decisions.md`. `TASK_DIR` is **always
+absolute**: Task Agents start in their worktrees, which have no `.dev/`,
+so a relative path would point them at the wrong place. Update `Phase` in the scratchpad's
 `## State` every time the workflow moves on (`intake`, `decisions`,
 `round-table`, `awaiting-approval`, `map`, `executing`, `final-checks`,
 `done`), so a resume always knows where it stopped. Format:
@@ -60,7 +62,8 @@ round table and `_decisions.md`. Update `Phase` in the scratchpad's
 **In plan mode** nothing can be written until it exits: run steps 1-4 with
 the state kept in the conversation (round-table brief passed inline), show
 the plan through `ExitPlanMode`, and write everything right after it
-(`references/execution-modes.md` -> "Plan mode"). A Lead reply inside the
+(`references/execution-modes.md` -> "Plan mode"). A context compaction
+in plan mode loses that state: the planning restarts from intake. A Lead reply inside the
 running workflow ("ok, option 2") continues it; never restart the Planner.
 
 ### 1. Intake
@@ -143,7 +146,7 @@ Before showing it, check `git config user.name` and `user.email`: empty
 or an agent/bot identity -> ask the Lead to set theirs now, not at the
 first commit (`rules/critical-git-commits.md`). Show the map (and, for
 multi-agent, the Task Agent permission mode: `acceptEdits` plus the
-allowlist in `<TASK_DIR>/_settings.json` by default), then ask verbatim,
+allowlist in a read-only `$WTROOT/_settings-s[N].json` by default), then ask verbatim,
 unless the Lead already named the mode:
 
 > "Do you want to run this as a single session, or use multi-agents?"
@@ -159,7 +162,8 @@ Never infer the mode from the task's size. One-step plans skip this pause.
   (`references/worktrees.md`), copy `references/task-agent-rules.md` to
   `<TASK_DIR>/_rules.md`, create `<TASK_DIR>/_decisions.md` only if
   missing (never overwrite: it already holds the plan's decisions), and
-  write `<TASK_DIR>/_settings.json` (`references/terminal-launch.md`
+  write each terminal step's read-only permissions file outside `.dev/`
+  (`$WTROOT/_settings-s[N].json`, `references/terminal-launch.md`
   section 3). Then, for every ready step:
   1. Snapshot the Lead's tree into a detached worktree
      `<parent>/.<project>-orch/orch-s[N]-[short-name]`, and copy
@@ -170,11 +174,12 @@ Never infer the mode from the task's size. One-step plans skip this pause.
      (`rules/high-scoped-context.md`; template:
      `references/agent-hierarchy.md`).
   3. Launch: terminal steps in a new tab named `orch-s[N]-[short-name]` with
-     `claude --model opus --permission-mode acceptEdits --settings <TASK_DIR>/_settings.json`
+     `claude --model opus --permission-mode acceptEdits --settings "$WTROOT/_settings-s[N].json"`
      (`references/terminal-launch.md`; on the first launch, tell the Lead
      to accept the folder-trust prompt in that tab); inline steps with the
      `Agent` tool, `model: "sonnet"`, absolute worktree paths only, and a
-     check that the Lead's tree did not change (same file, section 6).
+     check that it did not edit the Lead's tree, ignoring what was
+     integrated meanwhile (same file, section 6).
   4. Wait in the background for the next result. `Complete` -> check the
      patch touches only owned files and passes `git apply --check`, apply
      it, save it as `.dev/tasks/<task-id>/step-[N]-[short-name].patch`, commit it

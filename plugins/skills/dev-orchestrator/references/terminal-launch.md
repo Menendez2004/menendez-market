@@ -62,22 +62,32 @@ Shared variables (run from the project root, after creating the step's
 worktree, `references/worktrees.md` section 4):
 
 ```bash
-ROOT="$(git rev-parse --show-toplevel)"
+ROOT="$(git rev-parse --show-toplevel)"          # absolute
+TASK_DIR="$ROOT/.dev/tasks/2026-11-29-ratelimit" # ALWAYS absolute, never .dev/...
 NAME="orch-s2-ratelimit"
 DIR="$WTROOT/$NAME"                      # the step's worktree; "$ROOT" if worktrees are off
 BRIEF="$TASK_DIR/step-2-ratelimit.md"
 RESULT="$TASK_DIR/step-2-ratelimit.result.md"
-SETTINGS="$TASK_DIR/_settings.json"
+SETTINGS="$WTROOT/_settings-s2.json"     # outside .dev/ and outside every worktree, read-only
 CMD="ORCH_RESULT='$RESULT' claude 'Read $BRIEF and execute it exactly as written.' --model opus --permission-mode acceptEdits --settings '$SETTINGS' --add-dir '$ROOT/.dev'; exit 0"
 ```
+
+Every path in `CMD` must be absolute. The Task Agent starts in `DIR`, and
+its worktree has no `.dev/` (the snapshot leaves it out), so a relative
+`.dev/tasks/...` path would resolve inside the worktree: the brief and
+settings would not be found, the result would land in the worktree (the
+wait loop in `ROOT` never sees it, the close hook never fires, and the
+step's patch would contain `.dev/` paths and fail the ownership check).
+Check before launching: `case "$TASK_DIR" in /*) ;; *) echo "TASK_DIR not absolute"; exit 1;; esac`.
 
 ### Permissions: nobody answers prompts in a Task Agent's tab
 
 A Task Agent that stops on a permission prompt looks like silence to the
 Orchestrator until the wait times out. So every terminal Task Agent starts
 with `--permission-mode acceptEdits` (file edits need no approval) and
-`--settings <TASK_DIR>/_settings.json`, which the Orchestrator writes once
-per task, before the first launch:
+`--settings "$WTROOT/_settings-s<N>.json"`, which the Orchestrator writes
+for each step right before launching it (`<RESULT>` is that step's
+absolute result path):
 
 ```json
 {
@@ -86,17 +96,36 @@ per task, before the first launch:
       "Read", "Grep", "Glob", "Agent",
       "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
       "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)",
-      "Bash(grep:*)", "Bash(rg:*)", "Bash(find:*)", "Bash(mv:*)", "Bash(mkdir:*)",
-      "Bash(command -v:*)", "Bash(graphify:*)"
+      "Bash(grep:*)", "Bash(rg:*)", "Bash(find:*)", "Bash(command -v:*)", "Bash(graphify:*)",
+      "Bash(mv '<RESULT>.tmp' '<RESULT>')"
     ],
     "deny": [
-      "Bash(git commit:*)", "Bash(git push:*)", "Bash(git add:*)", "Bash(git checkout:*)",
-      "Bash(git reset:*)", "Bash(git stash:*)", "Bash(git rebase:*)", "Bash(git merge:*)",
-      "Bash(rm -rf:*)"
+      "Bash(git commit:*)", "Bash(git push:*)", "Bash(git add:*)", "Bash(git rm:*)",
+      "Bash(git checkout:*)", "Bash(git switch:*)", "Bash(git restore:*)",
+      "Bash(git reset:*)", "Bash(git clean:*)", "Bash(git stash:*)",
+      "Bash(git rebase:*)", "Bash(git merge:*)", "Bash(git cherry-pick:*)",
+      "Bash(git revert:*)", "Bash(git apply:*)", "Bash(git am:*)",
+      "Bash(git branch:*)", "Bash(git tag:*)", "Bash(git worktree:*)",
+      "Bash(rm -rf:*)",
+      "Edit(//<WTROOT>/_settings-*.json)", "Write(//<WTROOT>/_settings-*.json)"
     ]
   }
 }
 ```
+
+- `mv` is allowed for exactly one command: renaming this step's own
+  result into place. Any other `mv` falls back to a permission prompt,
+  which the Task Agent's rules never need.
+- **The file cannot be changed by the agents it governs.** It lives in
+  `WTROOT`, outside `.dev/` (the `--add-dir`) and outside every worktree,
+  so `acceptEdits` does not cover it; the Orchestrator makes it read-only
+  (`chmod a-w`) after writing it, and the deny list blocks `Edit`/`Write`
+  on it (`//<WTROOT>` is the absolute `WTROOT` with an extra leading `/`:
+  in permission rules `//` marks an absolute path, a single `/` is
+  relative to the settings file). With worktrees off, the Orchestrator still
+  creates `WTROOT` to hold these files. To rewrite one (a relaunch),
+  `chmod u+w` it first; remove them with the worktrees at the end
+  (`references/worktrees.md` section 8).
 
 - Add to `allow` only read-only commands the project needs (for example a
   code generator the plan calls for); never add tests or checks, which Task
@@ -142,7 +171,7 @@ Sub-agents and scouts get Sonnet and Haiku from their own agent definitions
 | iTerm2 | AppleScript snippet below |
 | macOS Terminal | AppleScript snippet below |
 | WSL (Windows Terminal) | `SEMI='\;'; wt.exe -w 0 new-tab --title "$NAME" wsl.exe -d "$WSL_DISTRO_NAME" --cd "$DIR" -- bash -lc "${CMD//;/$SEMI}"` (`wt.exe` splits its own commands on `;`, so every `;` in `CMD` is passed as `\;`; the `SEMI` variable is needed because bash drops a literal `\;` in the replacement) |
-| Windows Terminal (native) | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --permission-mode acceptEdits --settings '<SETTINGS>' --add-dir '<ROOT>/.dev'"` (no `-NoExit`; the tab does not close by itself, see 3.1) |
+| Windows Terminal (native) | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --permission-mode acceptEdits --settings '<SETTINGS>' --add-dir '<ROOT>/.dev'"` (all paths absolute; no `-NoExit`; the tab does not close by itself, see 3.1) |
 | Konsole | `konsole --new-tab --workdir "$DIR" -p tabtitle="$NAME" -e sh -c "$CMD"` |
 | GNOME Terminal | `gnome-terminal --tab --title="$NAME" --working-directory="$DIR" -- sh -c "$CMD"` |
 | Alacritty | `alacritty msg create-window --working-directory "$DIR" --title "$NAME" -e sh -c "$CMD"` (falls back to `alacritty --title ... -e ...`) |
@@ -303,12 +332,29 @@ dominates a small step. A step the dependency map marks **inline**
   Bash command with `cd <worktree path> &&`. Reply only with
   `done: <result path>`." The brief, for inline steps, gives every path
   (owned files included) as an absolute path under the worktree.
-- Before launching it, record `git -C "$ROOT" status --porcelain`. When it
-  replies, compare again: any new change in `ROOT` outside `.dev/` means it
-  edited the Lead's tree. Do not commit anything; report the paths to the
-  Lead as a contract violation. Its worktree patch then goes through the
-  same ownership and apply checks as any other step
-  (`references/worktrees.md` section 5). Its reply lands in the Orchestrator's own
+- **Did it edit the Lead's tree?** The inline agent runs in the
+  background while the Orchestrator keeps integrating and committing
+  other steps' patches, and the Lead may edit files too, so a plain
+  before/after `git status` raises false alarms. Instead:
+
+  ```bash
+  BEFORE="$(snapshot)"                     # references/worktrees.md section 3, right before launching
+  # ... while it runs: append every integrated patch's --name-status paths to INTEGRATED
+  AFTER="$(snapshot)"                      # when it replies
+  git -C "$ROOT" diff --name-only "$BEFORE" "$AFTER"   # .dev/ is already left out
+  ```
+
+  Drop every path in `INTEGRATED` (those changes are the Orchestrator's
+  own). Of what is left:
+  - a path the inline step **owns** -> contract violation: it edited the
+    Lead's copy instead of its worktree. Do not integrate or commit the
+    step; report the paths to the Lead.
+  - any other path -> unexplained, most likely the Lead's own edit. Ask
+    the Lead once ("did you change <paths>?"); only if they did not is it
+    a violation. Never flag it silently and never revert it.
+
+  Its worktree patch then goes through the same ownership and apply
+  checks as any other step (`references/worktrees.md` section 5). Its reply lands in the Orchestrator's own
   context, so it must stay one line; everything else goes in the result
   file, which the Orchestrator reads like any other.
 - It is still a Level 1 Task Agent with the same brief, owned files, rules

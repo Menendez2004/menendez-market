@@ -9,12 +9,20 @@ running a multi-step task, or explicitly orchestrating one. Stays silent for:
 - prompts that refuse a plan ("sin plan", "don't make a plan"),
 - "plan" as a product word ("the budget plan screen", "el plan premium"),
 - slash commands, and the orchestrator's own Task Agents (ORCH_RESULT set),
-- sessions where the skill is already running (found in the transcript), so
-  a reply such as "ok, option 2" never restarts it.
+- a task the skill is already running, so a reply such as "ok, option 2"
+  never restarts it: `.dev/orchestrator.md` has a `Phase` other than `done`
+  and this session invoked the skill, or (in plan mode, where nothing is on
+  disk yet) the skill was invoked after the last `ExitPlanMode`.
+
+It also routes a plan the Lead pastes in ("Plan: 1. ... 2. ...", or two or
+more numbered or checkbox lines), which the skill adopts as is. Once a task
+reaches `Phase: done`, the next request routes again.
 
 In plan mode it routes everything except plain questions. It only adds
 context, never blocks; any error exits 0.
 """
+
+from __future__ import annotations
 
 import json
 import os
@@ -48,6 +56,8 @@ PLAN_INTENT = re.compile(
       \b(?:{_MAKE})\s+{_ARTICLE}{_PLAN_ADJ}plan\b{_PLAN_TAIL}
     | \b(?:necesito|quiero|need|want)\s+(?:un|una|a|an)\s+{_PLAN_ADJ}plan\s+(?:para|to|for)\b
     | ^(?:please\s+|por\s+favor\s+)?plan\s+(?:out\s+)?(?:the|a|an|our|my|this|how)\b
+    | \bplan\s+(?:it|this|that|these)\b(?!\s*['\u2019]|\s+(?:is|was|has|uses|costs|includes)\b)
+    | \bplan\s+out\s+(?:the|a|an|our|my|this|that|it|how|everything)\b
     | \b(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:plan|make\s+a\s+plan|create\s+a\s+plan)\b
     | \b(?:puedes|podrias)\s+(?:planificar|planear|hacer\s+un\s+plan|crear\s+un\s+plan|armar\s+un\s+plan)\b
     | \bhow\s+about\s+(?:you\s+)?(?:make|create|draft)\s+a\s+plan\b
@@ -63,6 +73,21 @@ PLAN_INTENT = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
+
+# A plan the Lead wrote: "Plan:" (or "here is the plan:") followed by a
+# step, a list marker or a line break...
+LEAD_PLAN_HEADER = re.compile(
+    r"(?:^|[.!\n]\s*)(?:(?:here'?s|here\s+is|this\s+is|este\s+es|aqui\s+esta)\s+"
+    r"(?:the|my|our|el|mi|nuestro)\s+)?plan\s*:\s*(?:$|\n|\d+[.)]\s|[-*]\s|paso\s+1|step\s+1)",
+    re.IGNORECASE | re.MULTILINE,
+)
+# ...or two or more numbered or checkbox lines.
+LIST_LINE = re.compile(r"^\s*(?:\d+[.)]|[-*]\s*\[[ xX]\])\s+\S", re.MULTILINE)
+
+
+def is_lead_plan(text: str) -> bool:
+    return LEAD_PLAN_HEADER.search(text) is not None or len(LIST_LINE.findall(text)) >= 2
+
 
 # The prompt explicitly does not want a plan.
 NO_PLAN = re.compile(
@@ -85,7 +110,13 @@ WORK_REQUEST = re.compile(
     re.IGNORECASE,
 )
 
-SKILL_INVOKED = re.compile(rb'"skill"\s*:\s*"(?:dev-orchestrator:)?dev-orchestrator"')
+# A Skill tool call, or the skill typed as a slash command.
+SKILL_INVOKED = re.compile(
+    rb'"skill"\s*:\s*"(?:dev-orchestrator:)?dev-orchestrator"'
+    rb"|<command-name>/?(?:dev-orchestrator:)?dev-orchestrator</command-name>"
+)
+EXIT_PLAN_MODE = re.compile(rb'"name"\s*:\s*"ExitPlanMode"')
+PHASE = re.compile(r"^\s*-\s*Phase:\s*(\S.*?)\s*$", re.MULTILINE)
 
 ROUTING = """<dev-orchestrator-routing>
 This prompt asks for planned or multi-step development work{why}. If the
@@ -110,17 +141,37 @@ def is_task_agent(cwd: str) -> bool:
     return bool(os.environ.get("ORCH_RESULT")) or re.search(r"-orch/orch-s\d+", cwd or "") is not None
 
 
-def skill_already_running(transcript_path: str) -> bool:
-    # Best effort: the transcript records every Skill tool call.
-    if not transcript_path or not os.path.isfile(transcript_path):
+def unfinished_task(root: str) -> bool:
+    # The scratchpad of the active task; `Phase: done` (or none) means free.
+    path = os.path.join(root, ".dev", "orchestrator.md")
+    if not root or not os.path.isfile(path):
         return False
+    with open(path, encoding="utf-8", errors="replace") as f:
+        match = PHASE.search(f.read(20000))
+    phase = match.group(1).lower() if match else ""
+    return bool(phase) and not phase.startswith(("done", "<"))
+
+
+def last_offsets(transcript_path: str) -> tuple[int, int]:
+    # Offsets of the last skill invocation and the last ExitPlanMode call in
+    # the transcript (-1 when absent).
+    if not transcript_path or not os.path.isfile(transcript_path):
+        return -1, -1
     with open(transcript_path, "rb") as f:
-        tail = b""
-        while chunk := f.read(1 << 20):
-            if SKILL_INVOKED.search(tail + chunk):
-                return True
-            tail = chunk[-200:]
-    return False
+        data = f.read()
+    invoked = max((m.start() for m in SKILL_INVOKED.finditer(data)), default=-1)
+    exited = max((m.start() for m in EXIT_PLAN_MODE.finditer(data)), default=-1)
+    return invoked, exited
+
+
+def skill_already_running(root: str, transcript_path: str, in_plan_mode: bool) -> bool:
+    invoked, exited = last_offsets(transcript_path)
+    if invoked < 0:
+        return False
+    if unfinished_task(root):
+        return True
+    # Plan mode keeps the task's state in the conversation, not on disk.
+    return in_plan_mode and invoked > exited
 
 
 def is_plain_question(text: str) -> bool:
@@ -133,7 +184,7 @@ def should_route(prompt: str, in_plan_mode: bool) -> bool:
         return False
     if is_plain_question(text):
         return False
-    return in_plan_mode or PLAN_INTENT.search(text) is not None
+    return in_plan_mode or PLAN_INTENT.search(text) is not None or is_lead_plan(text)
 
 
 def main() -> int:
@@ -146,7 +197,8 @@ def main() -> int:
     in_plan_mode = data.get("permission_mode") == "plan"
     if not should_route(data.get("prompt") or "", in_plan_mode):
         return 0
-    if skill_already_running(data.get("transcript_path") or ""):
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    if skill_already_running(root, data.get("transcript_path") or "", in_plan_mode):
         return 0
     why = " (the session is in plan mode)" if in_plan_mode else ""
     json.dump(

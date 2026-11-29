@@ -41,7 +41,7 @@ Marketplace de plugins para Claude Code.
   marketplace.json          # catálogo: cada plugin apunta a sus skills
 plugins/
   skills/
-    dev-orchestrator/       # SKILL.md + references/, rules/, agents/, hooks/route_prompt.py + close_session.py
+    dev-orchestrator/       # SKILL.md + references/, rules/, agents/, hooks/route_prompt.py, resume_session.py, close_session.py
     qa/                     # todas las skills de QA
       qa-orchestrator/        # SKILL.md + references/, rules/, assets/
       qa-happy-path/          # SKILL.md + rules/

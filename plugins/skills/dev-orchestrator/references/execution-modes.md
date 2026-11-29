@@ -154,6 +154,11 @@ In plan mode:
   and continue with the dependency map.
 - A Lead reply inside plan mode ("ok, option 2") continues the running
   workflow: never restart the Planner for it.
+- **Compaction in plan mode restarts the planning.** All the state is in
+  the conversation and nothing is on disk for the resume hook to find, so
+  if the context is compacted before `ExitPlanMode`, start again from
+  intake (the Lead's answers that survive in the summary can be offered
+  as the recommended options, but ask them again).
 
 ## 4. Execution-mode routing
 

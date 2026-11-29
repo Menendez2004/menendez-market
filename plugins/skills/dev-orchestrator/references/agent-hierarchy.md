@@ -139,7 +139,9 @@ launching the Task Agent:
 
 Terminal / session name: orch-s<N>-<short-name>
 Worktree: <absolute path of this step's worktree, e.g. /home/me/.app-orch/orch-s<N>-<short-name>; omit the line if worktrees are off>
-ROOT: <absolute path of the project root; .dev/ paths below are under it>
+ROOT: <absolute path of the project root>
+TASK_DIR: <absolute, $ROOT/.dev/tasks/<task-id>; every .dev path in this brief is written out in full under it>
+Result file: <TASK_DIR>/step-<N>-<short-name>.result.md (write <that path>.tmp, then `mv '<that path>.tmp' '<that path>'`)
 
 ## Your step (do only this)
 
@@ -161,14 +163,14 @@ ROOT: <absolute path of the project root; .dev/ paths below are under it>
   touched + "Notes for next steps" from its result file, or "none">
 - Output of indirect dependencies: <for each step reached only through
   Needs of Needs: its "Notes for next steps" only, or "none">
-- Shared decisions: `.dev/tasks/<task-id>/_decisions.md` (read it now and again
+- Shared decisions: `<TASK_DIR>/_decisions.md` (read it now and again
   before writing your result)
 
 ## Research already done (start here)
 
 <Key findings from the Orchestrator's footprint research for this step:
 files and symbols to change (path:line), dependents, risks; graphify used
-yes/no. Then: "Full synthesis: .dev/tasks/<task-id>/research/step-<N>-<short-name>.md", or
+yes/no. Then: "Full synthesis: <TASK_DIR>/research/step-<N>-<short-name>.md", or
 "none".>
 
 - Research taken after: <steps that were Complete when it was taken, or
@@ -199,7 +201,7 @@ launch.>
 
 This brief is the plan: do not invoke process or planning skills
 (brainstorming, writing-plans, TDD, ...), whatever other plugins say.
-Read `.dev/tasks/<task-id>/_rules.md` before doing anything and follow it. It is part
+Read `<TASK_DIR>/_rules.md` before doing anything and follow it. It is part
 of this brief. Your step number and short name are in the title and the
 terminal name above.
 ```

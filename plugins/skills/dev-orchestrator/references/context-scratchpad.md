@@ -16,9 +16,13 @@ conversation memory.
 - Every task has an ID, `Task-ID: <YYYY-MM-DD>-<short-name>` (the plan
   file's name when the Orchestrator created the plan; built the same way
   for a Lead-provided plan; `-2` on a clash). Everything that belongs to
-  the task lives in its own folder, `TASK_DIR=.dev/tasks/<task-id>/`, so a
-  second task in the same project never sees the first one's briefs,
-  results, `.merged` markers, research or decisions.
+  the task lives in its own folder, `TASK_DIR="$ROOT/.dev/tasks/<task-id>"`,
+  so a second task in the same project never sees the first one's briefs,
+  results, `.merged` markers, research or decisions. `TASK_DIR` is
+  **always absolute** (built from `ROOT`), in every command and every
+  brief: Task Agents run in worktrees that have no `.dev/`, so a relative
+  `.dev/...` path would make them miss their brief and write their result
+  where the Orchestrator never looks.
 - Plans the Orchestrator creates are saved in `.dev/plans/<task-id>.md`
   (`references/execution-modes.md` -> "Saving the plan").
 - Task Agent worktrees live outside the project in
@@ -52,7 +56,6 @@ conversation memory.
         orchestrator.md               # the scratchpad, moved here when the task is done
         _rules.md                     # Task Agent rules, copied once per task
         _decisions.md                 # Lead decisions, append-only (Task Agents read)
-        _settings.json                # permissions for terminal Task Agents
         step-1-<short-name>.md        # brief (Orchestrator writes)
         step-1-<short-name>.result.md # result (Task Agent writes)
         step-1-<short-name>.patch     # what the step changed (Orchestrator writes)
@@ -128,7 +131,7 @@ shown to the Lead (references/parallelization.md).>
 - Start: <`git rev-parse HEAD` at intake, before any write>
 - Dirty at start: <`git status --porcelain` at intake, outside .dev/, or "clean">
 - Git identity: <user.name / user.email, checked at the mandatory pause>
-- Task Agent permissions: <acceptEdits + allowlist (_settings.json) | other mode the Lead chose>
+- Task Agent permissions: <acceptEdits + read-only allowlist ($WTROOT/_settings-s<N>.json) | other mode the Lead chose>
 
 ## Decisions Log
 
