@@ -69,7 +69,8 @@ DIR="$WTROOT/$NAME"                      # the step's worktree; "$ROOT" if workt
 BRIEF="$TASK_DIR/step-2-ratelimit.md"
 RESULT="$TASK_DIR/step-2-ratelimit.result.md"
 SETTINGS="$WTROOT/_settings-s2.json"     # outside .dev/ and outside every worktree, read-only
-CMD="ORCH_RESULT='$RESULT' claude 'Read $BRIEF and execute it exactly as written.' --model opus --permission-mode acceptEdits --settings '$SETTINGS' --add-dir '$ROOT/.dev'; exit 0"
+MODE="auto"                              # from ## Environment: auto, or acceptEdits as the fallback
+CMD="ORCH_RESULT='$RESULT' claude 'Read $BRIEF and execute it exactly as written.' --model opus --permission-mode $MODE --settings '$SETTINGS' --add-dir '$ROOT/.dev'; exit 0"
 ```
 
 Every path in `CMD` must be absolute. The Task Agent starts in `DIR`, and
@@ -84,10 +85,31 @@ Check before launching: `case "$TASK_DIR" in /*) ;; *) echo "TASK_DIR not absolu
 
 A Task Agent that stops on a permission prompt looks like silence to the
 Orchestrator until the wait times out. So every terminal Task Agent starts
-with `--permission-mode acceptEdits` (file edits need no approval) and
+in **auto mode** (`--permission-mode auto`: Claude Code approves or blocks
+each action itself, so nothing waits on a person) with
 `--settings "$WTROOT/_settings-s<N>.json"`, which the Orchestrator writes
 for each step right before launching it (`<RESULT>` is that step's
-absolute result path):
+absolute result path). Its `deny` rules apply in auto mode too, so the git
+and file limits below hold whatever auto mode would decide.
+
+**Checking auto mode is available, once per task**, before the first
+launch:
+
+```bash
+claude --help 2>/dev/null | grep -A4 -- '--permission-mode' | grep -qw auto && MODE=auto || MODE=acceptEdits
+```
+
+- `auto` listed -> `MODE=auto`. Record `Task Agent permissions: auto +
+  allowlist` in `## Environment` and use it for every step of the task.
+- Not listed (an older Claude Code) -> `MODE=acceptEdits` (file edits need
+  no approval; the allowlist covers the rest). Record it and tell the Lead
+  in one line that auto mode is not available in their Claude Code, so
+  Task Agents use `acceptEdits`.
+- Auto mode can also be turned off for an account or organization even
+  when the CLI lists it. On the first launch, tell the Lead to watch the
+  first tab (as for folder trust, below): if it says auto mode is not
+  available, or the session stops on a permission prompt, switch the task
+  to `acceptEdits`, record it, and relaunch that step.
 
 ```json
 {
@@ -118,7 +140,7 @@ absolute result path):
   which the Task Agent's rules never need.
 - **The file cannot be changed by the agents it governs.** It lives in
   `WTROOT`, outside `.dev/` (the `--add-dir`) and outside every worktree,
-  so `acceptEdits` does not cover it; the Orchestrator makes it read-only
+  so neither mode treats it as the agent's own file; the Orchestrator makes it read-only
   (`chmod a-w`) after writing it, and the deny list blocks `Edit`/`Write`
   on it (`//<WTROOT>` is the absolute `WTROOT` with an extra leading `/`:
   in permission rules `//` marks an absolute path, a single `/` is
@@ -131,9 +153,9 @@ absolute result path):
   code generator the plan calls for); never add tests or checks, which Task
   Agents do not run.
 - The Lead can choose another mode at the mandatory pause (for example
-  `auto`, where available). Record it in `## Environment` as
-  `Task Agent permissions:`. Never use `bypassPermissions` unless the Lead
-  asks for it by name.
+  `acceptEdits` even where auto mode is available). Record it in
+  `## Environment` as `Task Agent permissions:`. Never use
+  `bypassPermissions` unless the Lead asks for it by name.
 - **Folder trust.** Each worktree is a new folder, so Claude Code may show
   its "trust this folder" prompt in every new tab. Before the first launch,
   tell the Lead to watch the first tab and accept it. If the Lead's Claude
@@ -171,7 +193,7 @@ Sub-agents and scouts get Sonnet and Haiku from their own agent definitions
 | iTerm2 | AppleScript snippet below |
 | macOS Terminal | AppleScript snippet below |
 | WSL (Windows Terminal) | `SEMI='\;'; wt.exe -w 0 new-tab --title "$NAME" wsl.exe -d "$WSL_DISTRO_NAME" --cd "$DIR" -- bash -lc "${CMD//;/$SEMI}"` (`wt.exe` splits its own commands on `;`, so every `;` in `CMD` is passed as `\;`; the `SEMI` variable is needed because bash drops a literal `\;` in the replacement) |
-| Windows Terminal (native) | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --permission-mode acceptEdits --settings '<SETTINGS>' --add-dir '<ROOT>/.dev'"` (all paths absolute; no `-NoExit`; the tab does not close by itself, see 3.1) |
+| Windows Terminal (native) | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --permission-mode <MODE> --settings '<SETTINGS>' --add-dir '<ROOT>/.dev'"` (all paths absolute; no `-NoExit`; the tab does not close by itself, see 3.1) |
 | Konsole | `konsole --new-tab --workdir "$DIR" -p tabtitle="$NAME" -e sh -c "$CMD"` |
 | GNOME Terminal | `gnome-terminal --tab --title="$NAME" --working-directory="$DIR" -- sh -c "$CMD"` |
 | Alacritty | `alacritty msg create-window --working-directory "$DIR" --title "$NAME" -e sh -c "$CMD"` (falls back to `alacritty --title ... -e ...`) |
