@@ -34,7 +34,12 @@ Copy this to `.qa/test-plan.md` in your project root.
 ### Webhook 1 — [Event Type]
 - **Endpoint**: [POST path]
 - **Signing**: [HMAC-SHA256 | Stripe signature | none]
-- **Signing secret env var**: [QA_SLACK_SIGNING_SECRET, etc.]
+- **Signing secret env var**: [QA_WEBHOOK_SECRET, QA_STRIPE_WEBHOOK_SECRET, etc.]
+- **Signature header**: [e.g. X-Signature]
+- **Timestamp header**: [e.g. X-Signature-Timestamp, or "in signature header", or none]
+- **Signed string**: [e.g. `{timestamp}.{body}` or `{body}`]
+- **Signature format**: [prefix + encoding, e.g. `sha256=` + hex, or base64]
+- **Timestamp tolerance**: [e.g. 300 s]
 - **Expected**: [What state change should occur]
 - **Verify**: [API call to confirm]
 

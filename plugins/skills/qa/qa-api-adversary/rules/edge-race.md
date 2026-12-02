@@ -1,5 +1,5 @@
 ---
-title: Test race conditions with rapid conflicting operations
+title: Test race conditions with truly concurrent requests
 impact: MEDIUM
 tags:
   - qa
@@ -10,37 +10,42 @@ tags:
 
 ## Rule
 
-For operations that can conflict (create/delete, enable/disable, add/remove), perform both operations within 1 second and verify the final state is consistent. Also test rapid duplicate form submissions.
+For operations that can conflict (create/delete, enable/disable, add/remove, spend/redeem, stock decrement), send the requests **in parallel**, not one after another, and verify the final state is consistent. Stay within the concurrency limit in `rules/std-scope.md` (10 by default).
 
 **Incorrect (race condition):**
 
 ```
-# Tests operations with comfortable delays
+# Sequential requests with delays never overlap on the server
 1. Add reaction to post → 200 ✓
 2. Wait 5 seconds
 3. Remove reaction from post → 200 ✓
 4. Verify: no reaction ✓
-# This works but doesn't test real-world timing
 ```
 
-- Error: Operations spaced too far apart — race condition window is not tested.
-- Cause: Agent did not simulate real-world rapid user interactions.
+- Error: The requests never overlap, so there is no race window to test.
+- Cause: Agent simulated a user, not concurrent clients.
 
 **Correct (race condition):**
 
-```
-# Tests conflicting operations within 1 second
-1. Add reaction to post → 200 ✓
-2. Remove reaction immediately (< 1 second) → 200 ✓
-3. Verify final state: no reaction ✓ (consistent)
-4. Submit form → 200 ✓
-5. Submit same form immediately again → 200 or 409 ✓
-6. Verify: only 1 record created ✓ (no duplicate)
+```bash
+# 10 identical requests released together. A <(…) pipe can be read only once,
+# so parallel curls share a header file readable only by you, deleted at the end.
+HDR=$(mktemp) && chmod 600 "$HDR" && printf 'Authorization: Bearer %s\n' "$QA_AUTH_TOKEN" > "$HDR"
+seq 10 | xargs -P10 -I{} curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H @"$HDR" \
+  -H 'Content-Type: application/json' --data-binary @redeem.json "$QA_API_URL/api/coupons/redeem"
+rm -f "$HDR"
 ```
 
-- Operations happen within the race window (< 1 second).
-- Final state is verified for consistency — the system shouldn't have orphaned or duplicate records.
+```
+1. Redeem a single-use coupon ×10 in parallel → exactly one 200, the rest 409/400 ✓
+2. Order the last unit in stock ×10 in parallel → stock is 0, not negative; one order ✓
+3. Add + remove a reaction in parallel → final state matches the last committed operation, no orphan ✓
+4. Submit the same form ×5 in parallel → only 1 record created ✓
+```
+
+- The requests overlap on the server, which is what opens the race window.
+- Verify the final state with a follow-up GET, not only the status codes.
 
 **Why it matters:**
 
-Race conditions cause data inconsistency — orphaned records, duplicate entries, or stale state. They are notoriously hard to reproduce in manual testing but trivially triggered by automated rapid-fire requests. Finding them before production prevents data corruption.
+Race conditions cause double spending, overselling, duplicate records and orphaned state. They are hard to hit by hand but easy to trigger with concurrent requests, and attackers use exactly that.

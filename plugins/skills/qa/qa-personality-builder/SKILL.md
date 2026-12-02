@@ -58,7 +58,7 @@ Ask the following questions ONE AT A TIME. Wait for each response before proceed
 What kind of QA testing does this personality specialize in?
 
 Examples:
-  - Webhook simulation (Slack, Stripe, GitHub)
+  - Webhook simulation (Stripe, GitHub)
   - Load/performance testing
   - Accessibility testing
   - Email notification verification
