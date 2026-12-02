@@ -78,6 +78,10 @@ mkdir -p "$TARGET_DIR/.qa/reports"
 CONFIG="$TARGET_DIR/.qa/config.yml"
 if [ -f "$CONFIG" ]; then
   warn "Skipping .qa/config.yml (exists)"
+  if ! grep -q '^qa_api_adversary:' "$CONFIG"; then
+    warn "  .qa/config.yml has no qa_api_adversary.allowed_hosts — qa-api-adversary will refuse to run."
+    warn "  Add it (see qa-orchestrator references/config.md), listing only test/staging hosts."
+  fi
 else
   cat > "$CONFIG" <<YAML
 issue_tracker:

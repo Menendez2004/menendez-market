@@ -77,7 +77,7 @@
       "name": "qa",
       "source": "./plugins/skills/qa",
       "description": "QA agent suite: qa-orchestrator runs QA sessions (spawns test agents in parallel, collects results, triages bugs, generates reports); qa-happy-path tests the main UI flows with Playwright; qa-api-adversary tries to break the API (auth, input validation, duplicates, race conditions, malformed requests); qa-debugger applies minimal fixes for reported bugs; qa-personality-builder creates project-specific QA personalities. Installed together so the orchestrator always has the agents it spawns. Trigger with /qa-orchestrator, \"run QA\", \"start QA session\" or \"test the PR\".",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "author": {
         "name": "Menendez2004"
       },

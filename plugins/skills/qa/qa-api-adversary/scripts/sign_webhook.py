@@ -27,26 +27,21 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from envqa import parse_env  # noqa: E402
+
 
 def read_key(env_file: Path, key: str) -> str:
     """Return the value of `key` from a dotenv file, without executing it."""
     try:
-        lines = env_file.read_text(encoding="utf-8").splitlines()
+        value = parse_env(env_file).get(key)
     except OSError as exc:
         sys.exit(f"cannot read {env_file}: {exc.strerror}")
-    for line in lines:
-        line = line.strip()
-        if line.startswith("export "):
-            line = line[len("export "):].lstrip()
-        name, sep, value = line.partition("=")
-        if sep and name.strip() == key:
-            value = value.strip()
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-                value = value[1:-1]
-            if not value:
-                sys.exit(f"{key} is empty in {env_file}")
-            return value
-    sys.exit(f"{key} not found in {env_file}")
+    if value is None:
+        sys.exit(f"{key} not found in {env_file}")
+    if not value:
+        sys.exit(f"{key} is empty in {env_file}")
+    return value
 
 
 def main() -> int:

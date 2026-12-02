@@ -18,11 +18,11 @@ Never let a credential value appear in a command line, the transcript, a file yo
 - Shell state does not persist between Bash calls, so load each key inside the command that uses it:
 
 ```bash
-envqa() { sed -n "s/^\(export \)\{0,1\}$1=//p" .env.qa | head -1 | sed -E "s/^(['\"])(.*)\1$/\2/"; }
+envqa() { sed -n "s/^\(export \)\{0,1\}$1=//p" .env.qa | head -1 | sed -E "s/^(['\"])([^'\"]*)\1.*$/\2/; t; s/[[:space:]]+#.*$//; s/[[:space:]]+$//"; }
 QA_AUTH_TOKEN=$(envqa QA_AUTH_TOKEN)
 ```
 
-- To check whether a key is set, run `grep -qE '^QA_AUTH_TOKEN=.+' .env.qa && echo set`. Never print the key's value.
+- To check whether keys are set, run `python3 <skill-dir>/scripts/envqa.py check QA_AUTH_TOKEN QA_ADMIN_PASSWORD`, which prints only `set` or `missing`. Never print a key's value.
 
 ### 2. Sending credentials
 
@@ -47,7 +47,15 @@ Before anything goes into your output, the run file, a report or an issue, repla
 | Response body | Access/refresh/ID tokens, session IDs, API keys, connection strings (`postgres://user:pass@…`), private keys |
 | Personal data | Emails, names, phone numbers, addresses, document IDs of **real or other** users. Keep only the resource ID and field names |
 
-- Truncate response bodies to 2 KB and mark the cut `…[truncated N bytes]`.
+- Use `scripts/redact.py` for the mechanical part. It replaces every secret value from `.env.qa` (raw, URL-encoded and JSON-escaped) with `<redacted:KEY>`, plus credential headers, JWTs, token and password fields, `user:pass@` in URLs, private keys and emails:
+
+```bash
+python3 <skill-dir>/scripts/redact.py --truncate 2048 resp.headers resp.json   # before showing a response
+python3 <skill-dir>/scripts/redact.py --in-place .dev/qa/<run-id>/qa-api-adversary.md   # before returning
+```
+
+- The script does not catch names, phone numbers, addresses or free-text personal data. Read its output and redact those by hand.
+- Truncate response bodies to 2 KB (`--truncate 2048`). The cut is marked `…[truncated N bytes]`.
 - For a cross-user / IDOR bug, record *which fields* leaked, not their values: `"response contained User A's email, phone, address (values redacted)"`.
 - Stack traces: keep the exception type and top frames, and redact hostnames, paths with usernames, and credentials.
 
