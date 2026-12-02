@@ -14,7 +14,7 @@ metadata:
   category: assistant
   tags: [orchestration, hitl, planning, workflow, multi-agent, round-table, graphify, ponytail]
   status: stable
-  version: 1.11.3
+  version: 1.11.4
 user-invocable: true
 argument-hint: "<task description and/or plan>"
 ---
@@ -145,8 +145,9 @@ Method: `references/parallelization.md`
 Before showing it, check `git config user.name` and `user.email`: empty
 or an agent/bot identity -> ask the Lead to set theirs now, not at the
 first commit (`rules/critical-git-commits.md`). Show the map (and, for
-multi-agent, the Task Agent permission mode: `acceptEdits` plus the
-allowlist in a read-only `$WTROOT/_settings-s[N].json` by default), then ask verbatim,
+multi-agent, the Task Agent permission mode: `auto` by default, or
+`acceptEdits` where auto mode is not available, plus the allowlist in a
+read-only `$WTROOT/_settings-s[N].json`), then ask verbatim,
 unless the Lead already named the mode:
 
 > "Do you want to run this as a single session, or use multi-agents?"
@@ -174,7 +175,8 @@ Never infer the mode from the task's size. One-step plans skip this pause.
      (`rules/high-scoped-context.md`; template:
      `references/agent-hierarchy.md`).
   3. Launch: terminal steps in a new tab named `orch-s[N]-[short-name]` with
-     `claude --model opus --permission-mode acceptEdits --settings "$WTROOT/_settings-s[N].json"`
+     `claude --model opus --permission-mode auto --settings "$WTROOT/_settings-s[N].json"`
+     (`acceptEdits` if auto mode is not available; checked once per task)
      (`references/terminal-launch.md`; on the first launch, tell the Lead
      to accept the folder-trust prompt in that tab); inline steps with the
      `Agent` tool, `model: "sonnet"`, absolute worktree paths only, and a

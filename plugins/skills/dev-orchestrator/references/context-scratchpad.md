@@ -131,7 +131,7 @@ shown to the Lead (references/parallelization.md).>
 - Start: <`git rev-parse HEAD` at intake, before any write>
 - Dirty at start: <`git status --porcelain` at intake, outside .dev/, or "clean">
 - Git identity: <user.name / user.email, checked at the mandatory pause>
-- Task Agent permissions: <acceptEdits + read-only allowlist ($WTROOT/_settings-s<N>.json) | other mode the Lead chose>
+- Task Agent permissions: <auto | acceptEdits (auto not available) | other mode the Lead chose> + read-only allowlist ($WTROOT/_settings-s<N>.json)
 
 ## Decisions Log
 
