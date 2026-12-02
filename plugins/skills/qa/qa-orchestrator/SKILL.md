@@ -191,15 +191,16 @@ If option 1:
 
 #### Non-interactive mode (CI)
 
-Never spawn qa-debugger. Never prompt. For every HIGH or BLOCKER bug:
+Never spawn qa-debugger. Never prompt. For every HIGH or BLOCKER bug that is **not** marked `Security: yes`:
 
 1. File a GitHub issue via `mcp__github__create_issue`:
    - **Title**: `[QA] <severity>: <short description>`
    - **Body**: full reproduction details (input, response, steps, expected vs actual), with credentials redacted
-   - **Labels**: `["bug", "qa"]` + `"security"` for auth/injection bugs
+   - **Labels**: `["bug", "qa"]`
    - **Assignees**: PR author login fetched in Phase 1
 2. Add the issue URL to the report bugs table
 3. MEDIUM and LOW bugs are included in the report inline only — no issue created
+4. Security bugs follow `.qa/config.yml → issue_tracker.security` (`../qa-api-adversary/rules/rpt-bug.md`): never a normal issue, and in the report only a generic title (`Security issue in <METHOD> <path>`) with the payload left in the git-ignored run file
 
 For BLOCKER bugs that stopped an agent early, add a note to the report:
 ```
@@ -240,7 +241,7 @@ Read `.qa/config.yml → issue_tracker`:
 | GitHub | `detected: github` | `mcp__github__create_issue` | `mcp__github__add_issue_comment` |
 | None | `detected: none` | Inline in report | Inline in report |
 
-In non-interactive CI mode, GitHub issue creation is always attempted for HIGH+ bugs regardless of `issue_tracker.detected`, as long as `mcp__github__create_issue` is available.
+In non-interactive CI mode, GitHub issue creation is always attempted for HIGH+ non-security bugs regardless of `issue_tracker.detected`, as long as `mcp__github__create_issue` is available. Security bugs are never filed as normal issues.
 
 ## Workflow
 

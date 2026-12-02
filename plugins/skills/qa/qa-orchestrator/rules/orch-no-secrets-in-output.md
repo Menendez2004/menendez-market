@@ -47,7 +47,10 @@ Body: {"email": "<redacted:QA_ADMIN_EMAIL>", "password": "<redacted:QA_ADMIN_PAS
   prints their values or copies them into briefs.
 - Every agent brief tells the agent to redact as above in all its output.
 - Before writing the report or filing an issue, the Orchestrator scans the
-  text for each non-empty `.env.qa` value and redacts any match.
+  text for each non-empty `.env.qa` value and redacts any match. Do it with
+  `python3 <qa-api-adversary-dir>/scripts/redact.py --in-place <file>`, which
+  also catches credential headers, JWTs, `user:pass@` URLs and emails; then
+  check names, phone numbers and addresses by hand.
 
 **Why it matters:**
 

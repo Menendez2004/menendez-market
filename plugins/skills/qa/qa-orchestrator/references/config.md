@@ -19,6 +19,22 @@ issue_tracker:
     project_key: ""
     issue_type: "Bug"
 
+  # Where security findings (auth, injection, webhook, data exposure) go.
+  # report-only (default) | github-advisory | private-tracker
+  security: report-only
+  security_private: false   # set true only if the tracker project/team is restricted
+
+qa_api_adversary:
+  # Hosts the adversary may attack. Never list production.
+  allowed_hosts:
+    - localhost
+    - 127.0.0.1
+  limits:
+    requests_per_second: 5
+    requests_per_endpoint: 200
+    concurrency: 10
+    max_body_bytes: 1048576
+
 playwright:
   available: false
 

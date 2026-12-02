@@ -1,6 +1,8 @@
 # .env.qa Template
 
-Copy this to `.env.qa` in your project root. Do NOT commit — it contains credentials.
+Copy this to `.env.qa` in your project root. Do NOT commit — it contains credentials. Add `.env.qa` and `.dev/` to `.gitignore`; qa-api-adversary refuses to run until both are ignored.
+
+Agents load single keys inside the commands that use them and never open this file whole, so keep one `KEY=value` per line with no shell code.
 
 ```bash
 # ---- Application URLs ----
@@ -25,12 +27,6 @@ QA_API_KEY_HEADER=X-API-Key
 
 # ---- Integration Variables ----
 # Uncomment sections relevant to your custom QA personalities
-
-# -- Slack Integration --
-# QA_SLACK_SIGNING_SECRET=
-# QA_SLACK_TEAM_ID=
-# QA_SLACK_BOT_USER_ID=
-# QA_SLACK_CHANNEL_ID=
 
 # -- Stripe Integration --
 # QA_STRIPE_WEBHOOK_SECRET=

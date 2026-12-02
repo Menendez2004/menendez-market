@@ -20,7 +20,7 @@ Orchestrator's conversation, and never in a later agent's brief.
 ```
 The Orchestrator forks its own conversation into the agent, so it starts
 with the whole test plan, every line of .env.qa (admin password, Stripe
-secret, Slack secret), the full PR diff including frontend files, and the
+secret, webhook secret), the full PR diff including frontend files, and the
 full Linear ticket. qa-happy-path gets the same bundle.
 
 Each agent then returns its full transcript-style output (every request

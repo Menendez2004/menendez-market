@@ -30,12 +30,13 @@ For operations that should be idempotent or deduplicated (webhook handlers, paym
 1. POST /api/webhooks/stripe with event_id="evt_123" → 200 ✓
 2. POST /api/webhooks/stripe with event_id="evt_123" (same payload) → 200 ✓
 3. GET /api/orders → only 1 order created ✓ (dedup works)
-4. POST /api/webhooks/stripe with event_id="evt_123" (different amount) → 200 ✓
+4. POST /api/webhooks/stripe with event_id="evt_123" (different amount) → 200 or 409 ✓
 5. GET /api/orders → still only 1 order ✓ (dedup by ID, not content)
 ```
 
 - Sends the same event twice and verifies only one record is created.
-- Tests that dedup is by ID, not by payload content — a common implementation mistake.
+- Tests that dedup is by ID, not by payload content — a common implementation mistake. A 409 for a reused ID with a different body is also correct; a second record is not.
+- Webhook requests must be validly signed (`rules/sec-webhook.md`), or you are only testing the signature check.
 
 **Why it matters:**
 

@@ -78,6 +78,10 @@ mkdir -p "$TARGET_DIR/.qa/reports"
 CONFIG="$TARGET_DIR/.qa/config.yml"
 if [ -f "$CONFIG" ]; then
   warn "Skipping .qa/config.yml (exists)"
+  if ! grep -q '^qa_api_adversary:' "$CONFIG"; then
+    warn "  .qa/config.yml has no qa_api_adversary.allowed_hosts — qa-api-adversary will refuse to run."
+    warn "  Add it (see qa-orchestrator references/config.md), listing only test/staging hosts."
+  fi
 else
   cat > "$CONFIG" <<YAML
 issue_tracker:
@@ -92,6 +96,18 @@ issue_tracker:
   jira:
     project_key: ""
     issue_type: "Bug"
+  security: report-only
+  security_private: false
+
+qa_api_adversary:
+  allowed_hosts:
+    - localhost
+    - 127.0.0.1
+  limits:
+    requests_per_second: 5
+    requests_per_endpoint: 200
+    concurrency: 10
+    max_body_bytes: 1048576
 
 playwright:
   available: $DETECTED_PLAYWRIGHT
@@ -125,11 +141,15 @@ QA_API_BASE_PATH=/api
 
 QA_TEST_USER_EMAIL=
 QA_TEST_USER_PASSWORD=
+QA_TEST_USER_2_EMAIL=
+QA_TEST_USER_2_PASSWORD=
 QA_ADMIN_EMAIL=
 QA_ADMIN_PASSWORD=
 
 QA_AUTH_METHOD=bearer
 QA_AUTH_TOKEN=
+
+# QA_WEBHOOK_SECRET=
 
 QA_AGENT_TIMEOUT=300
 QA_AUTO_CREATE_ISSUES=true

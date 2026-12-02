@@ -1,6 +1,6 @@
 # Example: Generic Webhook Tester
 
-A provider-agnostic QA personality template for testing any inbound webhook endpoint. Use this as the starting point when the target provider isn't Stripe, Monato, or Slack — adapt the signing scheme, event names, and verification calls to the real integration.
+A provider-agnostic QA personality template for testing any inbound webhook endpoint. Use this as the starting point when the target provider isn't Stripe or Monato — adapt the signing scheme, event names, and verification calls to the real integration.
 
 ```markdown
 ---
