@@ -12,7 +12,7 @@
       "name": "dev-orchestrator",
       "source": "./plugins/skills/dev-orchestrator",
       "description": "Human-in-the-loop orchestrator for multi-step dev tasks. A UserPromptSubmit hook routes prompts that ask for a plan or multi-step work (and plan mode, except plain questions) to the skill. Adopts the Lead's plan, or has orch-planner (Opus) draft one whose open points are decisions with 2-4 options, asked with AskUserQuestion, never left as open questions. A four-agent round table (orch-panelist, Sonnet: architecture, security, performance/ops, pragmatism) then reviews every decision: keep with reasons, or another path with why and the evidence behind it; the Lead picks and approves. Then maps dependencies, asks single session vs multi-agent, and runs each step through a Task Agent in its own terminal and git worktree (Opus; small inline steps on Sonnet), with read-only orch-researcher (Sonnet) and orch-scout (Haiku). Never runs tests, commits each step as the logged-in user with Conventional Commits, never pushes, and escalates every ambiguity to the Lead.",
-      "version": "1.11.4",
+      "version": "1.11.5",
       "author": {
         "name": "Menendez2004"
       },
@@ -32,7 +32,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "sh -c 'p=$(command -v python3 || command -v python) || { echo \"dev-orchestrator: python3 not found, hook route_prompt.py skipped\" >&2; exit 1; }; exec \"$p\" \"$0\"' \"${CLAUDE_PLUGIN_ROOT}/hooks/route_prompt.py\"",
+                "command": "sh -c 'for p in python3 python; do command -v \"$p\" >/dev/null 2>&1 && \"$p\" -c \"import sys; sys.exit(sys.version_info < (3, 8))\" >/dev/null 2>&1 && exec \"$p\" \"$0\"; done; exit 0' \"${CLAUDE_PLUGIN_ROOT}/hooks/route_prompt.py\"",
                 "timeout": 10
               }
             ]
@@ -44,7 +44,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "sh -c 'p=$(command -v python3 || command -v python) || { echo \"dev-orchestrator: python3 not found, hook resume_session.py skipped\" >&2; exit 1; }; exec \"$p\" \"$0\"' \"${CLAUDE_PLUGIN_ROOT}/hooks/resume_session.py\"",
+                "command": "sh -c 'for p in python3 python; do command -v \"$p\" >/dev/null 2>&1 && \"$p\" -c \"import sys; sys.exit(sys.version_info < (3, 8))\" >/dev/null 2>&1 && exec \"$p\" \"$0\"; done; exit 0' \"${CLAUDE_PLUGIN_ROOT}/hooks/resume_session.py\"",
                 "timeout": 10
               }
             ]
@@ -55,7 +55,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "sh -c 'p=$(command -v python3 || command -v python) || { echo \"dev-orchestrator: python3 not found, hook close_session.py skipped\" >&2; exit 1; }; exec \"$p\" \"$0\"' \"${CLAUDE_PLUGIN_ROOT}/hooks/close_session.py\"",
+                "command": "sh -c 'for p in python3 python; do command -v \"$p\" >/dev/null 2>&1 && \"$p\" -c \"import sys; sys.exit(sys.version_info < (3, 8))\" >/dev/null 2>&1 && exec \"$p\" \"$0\"; done; exit 0' \"${CLAUDE_PLUGIN_ROOT}/hooks/close_session.py\"",
                 "timeout": 10
               }
             ]
