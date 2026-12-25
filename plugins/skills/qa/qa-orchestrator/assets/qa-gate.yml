@@ -41,24 +41,37 @@ jobs:
           QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
           QA_TEST_USER_EMAIL: ${{ secrets.QA_TEST_USER_EMAIL }}
           QA_TEST_USER_PASSWORD: ${{ secrets.QA_TEST_USER_PASSWORD }}
+        # printf, not an unquoted heredoc: a secret holding `$` or a
+        # backtick is written as is instead of being expanded by the shell.
         run: |
-          cat > .env.qa <<EOF
-          QA_PORTAL_URL=${QA_PORTAL_URL}
-          QA_API_URL=${QA_API_URL}
-          QA_API_BASE_PATH=/api/v1
-          QA_ADMIN_EMAIL=${QA_ADMIN_EMAIL}
-          QA_ADMIN_PASSWORD=${QA_ADMIN_PASSWORD}
-          QA_TEST_USER_EMAIL=${QA_TEST_USER_EMAIL}
-          QA_TEST_USER_PASSWORD=${QA_TEST_USER_PASSWORD}
-          QA_AUTH_METHOD=bearer
-          QA_AUTO_CREATE_ISSUES=false
-          EOF
+          {
+            printf 'QA_PORTAL_URL=%s\n' "$QA_PORTAL_URL"
+            printf 'QA_API_URL=%s\n' "$QA_API_URL"
+            printf 'QA_API_BASE_PATH=%s\n' "/api/v1"
+            printf 'QA_ADMIN_EMAIL=%s\n' "$QA_ADMIN_EMAIL"
+            printf 'QA_ADMIN_PASSWORD=%s\n' "$QA_ADMIN_PASSWORD"
+            printf 'QA_TEST_USER_EMAIL=%s\n' "$QA_TEST_USER_EMAIL"
+            printf 'QA_TEST_USER_PASSWORD=%s\n' "$QA_TEST_USER_PASSWORD"
+            printf 'QA_AUTH_METHOD=%s\n' "bearer"
+            printf 'QA_AUTO_CREATE_ISSUES=%s\n' "false"
+          } > .env.qa
 
       - name: Run QA orchestrator
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        # --model sonnet: well-scoped QA work does not need Opus, and without
+        # it the API default (Opus) runs on every PR. --max-turns and
+        # --max-budget-usd stop a runaway session. In --print mode a tool
+        # that needs permission is denied, so the tools the orchestrator and
+        # its agents use are allowed explicitly. Narrow Bash to the commands
+        # your project needs (for example "Bash(curl:*)") if you can.
         run: |
-          claude --print "/qa-orchestrator --pr ${{ github.event.pull_request.number }} --non-interactive --report-only"
+          claude --print \
+            --model sonnet \
+            --max-turns 150 \
+            --max-budget-usd 15 \
+            --allowedTools "Read,Glob,Grep,Write,Edit,Agent,WebFetch,Bash,mcp__playwright__*" \
+            "/qa-orchestrator --pr ${{ github.event.pull_request.number }} --non-interactive --report-only"
 
       - name: Upload QA report
         if: always()
