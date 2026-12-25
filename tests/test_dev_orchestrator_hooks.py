@@ -338,6 +338,16 @@ class RouteSessionState(unittest.TestCase):
         self.assertFalse(self.routes("plan it again with option 2", lines, "executing"))
         self.assertLess(time.monotonic() - start, 5)
 
+    def test_transcript_not_read_without_task_or_plan_mode(self):
+        calls = []
+        original = route.last_offsets
+        route.last_offsets = lambda path: calls.append(path) or (0, -1)
+        try:
+            self.assertFalse(route.skill_already_running(str(self.root), str(self.transcript), False))
+        finally:
+            route.last_offsets = original
+        self.assertEqual(calls, [])
+
     def test_task_agent_is_never_routed(self):
         payload = {"prompt": "plan the auth refactor", "cwd": str(self.root)}
         self.assertEqual(run_hook("route_prompt", payload, {"ORCH_RESULT": "/x.result.md"}), "")

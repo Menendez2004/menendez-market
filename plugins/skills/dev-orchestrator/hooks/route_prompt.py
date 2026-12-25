@@ -321,10 +321,16 @@ def last_offsets(transcript_path: str) -> tuple[int, int]:
 
 
 def skill_already_running(root: str, transcript_path: str, in_plan_mode: bool) -> bool:
+    # The cheap scratchpad check comes first: outside plan mode with no
+    # unfinished task the answer is False whatever the transcript says, so a
+    # long transcript is not read on every routed prompt.
+    has_task = unfinished_task(root)
+    if not has_task and not in_plan_mode:
+        return False
     invoked, exited = last_offsets(transcript_path)
     if invoked < 0:
         return False
-    if unfinished_task(root):
+    if has_task:
         return True
     # Plan mode keeps the task's state in the conversation, not on disk.
     return in_plan_mode and invoked > exited
