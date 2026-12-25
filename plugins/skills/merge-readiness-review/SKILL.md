@@ -1,38 +1,15 @@
 ---
 name: merge-readiness-review
 description: >-
-  Evaluates whether the code that is about to be merged into a given
-  target branch (the current branch, another branch, or a PR) works
-  against that branch as it is today, without merge conflicts, without
-  breaking the build, types, lint or tests, and without breaking the
-  other flows that use the code it changes. It fetches the target fresh,
-  simulates the merge in a temporary git worktree (the user's working
-  tree and branches are never touched), runs the repo's own checks on the
-  target alone (baseline) and on the merged result, so pre-existing
-  failures are separated from regressions, finds textual and semantic
-  conflicts (the target changed something the incoming code relies on),
-  and traces the blast radius: every caller, route, consumer, contract,
-  migration, config key and dependency the change touches, each marked as
-  verified by a check, verified by reading, or unverified. It also
-  suggests the existing endpoints to check, prioritized: the ones whose
-  route was removed or re-pathed, whose handler was edited, or that reach
-  the changed code through their imports (bundled endpoint_impact.py
-  walks the import graph from the diff to the route files), each with its
-  full path, the flow it belongs to, why it is affected, what exactly to
-  check, a ready-to-run request and whether a test already covers it.
-  STRICT RULE:
-  when the ponytail code-minimalism skill is available it must be loaded
-  and applied to the incoming diff (unnecessary code, reinvented stdlib,
-  needless dependencies or abstractions) and to any fix written; it is
-  never installed. Gives a verdict (Ready / Ready with conditions / Not
-  ready) with file:line evidence. Never merges, pushes, rebases or commits.
-  Each report is saved to .dev/merge-review/YYYY-MM-DD-<source>-into-<target>.md
-  (the folder is created if missing) and never committed. Use this skill
-  whenever the user wants to know if something can be merged into a
-  branch, even if they say "¿esto se puede mergear a develop?", "evalúa
-  mi rama contra main", "revisa el PR 42 contra release/2.3", "¿rompe
-  algo si lo mergeo?", "merge check against staging", "is this safe to
-  merge into main?", or /merge-readiness-review.
+  Checks whether a branch or PR can be merged into a target branch:
+  simulates the merge in a temporary worktree, runs the repo's checks on the
+  target and on the merged result to separate regressions from pre-existing
+  failures, finds textual and semantic conflicts, traces the blast radius
+  and the endpoints to re-check, and gives a Ready / Ready with conditions /
+  Not ready verdict. Never merges, pushes or commits. Use when asked "¿esto
+  se puede mergear a develop?", "evalúa mi rama contra main", "revisa el PR
+  42 contra release", "¿rompe algo si lo mergeo?", "is this safe to merge
+  into main?", or /merge-readiness-review.
 user-invocable: true
 argument-hint: "<target branch> [source: branch | PR number | HEAD] [ponytail level]"
 allowed-tools: Read Glob Grep Bash Write Skill
@@ -321,67 +298,8 @@ and the summary block; put anything you would ask the user under
 - [ ] Temp worktree and refs removed; user's tree and branch unchanged.
 - [ ] Report saved to `.dev/merge-review/` and not committed.
 
-## Examples
+## Examples and Troubleshooting
 
-- **Branch into develop:** "¿Puedo mergear `feat/coupons` a `develop`?"
-  → Mode B. No textual conflicts, but `develop` renamed
-  `calcTotal` → `computeTotal` in `cart/pricing.ts` (3 commits after the
-  base) and `feat/coupons` calls `calcTotal` at `coupons/apply.ts:22`:
-  typecheck passes on the branch, fails on the merged tree. ⛔ Not ready.
-- **PR into main:** "Revisa el PR 87 contra main" → Mode C. Merged checks
-  green; the PR changes the `GET /orders` response (`total` → string), and
-  `admin-web/src/orders/table.tsx:41` still does arithmetic on it (no test
-  covers it): ⚠️ Ready with conditions. ponytail flags a new `lodash.clonedeep`
-  dependency where `structuredClone` is already used in the repo.
-- **Current branch:** "¿Esto rompe algo si lo mergeo a release/2.3?" →
-  Mode A. Two migrations with the same timestamp prefix as one already on
-  `release/2.3`: ⛔ Not ready until renumbered.
-- **Endpoints to check:** a change to `utils/money.ts:calcTotal` (tax now
-  included) → P2 `GET /api/v1/orders/:id` (`routes/orders.ts:4` ←
-  `services/orders.ts` ← `utils/money.ts`): check `total` on an order with
-  several items against the previous value; P1 `DELETE /orders/:id` was
-  re-pathed to `/orders/:orderId` (admin panel still calls the old path);
-  GLOBAL: `middleware/auth.ts` changed → smoke-test one authenticated and
-  one public endpoint per router.
-
-### Positive Trigger
-
-User: "Evalúa si mi rama se puede mergear a main sin romper nada."
-User: "Merge check: feature/payments into staging."
-
-### Non-Trigger
-
-User: "Haz el merge de mi rama a develop." (a git action, not a review;
-do it only if asked, outside this skill)
-User: "Review the architecture of src/orders." (use code-pattern-review)
-User: "Audit these endpoints for security issues." (use endpoint-security-audit)
-
-## Troubleshooting
-
-- Error: `git fetch` fails (no network, no remote, auth)
-- Solution: Stop and report it with the error. Offer to run against the
-  local target ref only if the user accepts that it may be stale; label
-  the report "target not fetched"
-- Expected behavior: No review silently judges against a stale target
-
-- Error: `git merge-tree --write-tree` not supported (git < 2.38)
-- Solution: The probe says so; detect conflicts with the merge in the
-  temporary worktree instead (step 4)
-- Expected behavior: Conflicts are still detected, without touching the user's tree
-
-- Error: Checks need services, secrets or network that are not available
-- Solution: Run what can run (typecheck, lint, build, unit tests); mark
-  the rest "Not verified" with the reason; raise the verification of the
-  affected flows by reading the call sites
-- Expected behavior: The verdict states what was not verified and is at
-  most "Ready with conditions"
-
-- Error: The full test suite is too slow
-- Solution: Run the tests of the changed area and of every consumer
-  found in step 5; list the suites not run
-- Expected behavior: The report says exactly which tests ran
-
-- Error: Writing the report file is refused
-- Solution: Return the full report in the template's structure in your
-  reply and say the file was not written
-- Expected behavior: The caller still receives every finding with evidence
+Worked examples and fixes for common errors are in
+`references/examples-and-troubleshooting.md`. Read it when the request does
+not clearly match a mode, or when a step fails.
