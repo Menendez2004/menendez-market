@@ -70,7 +70,7 @@ BRIEF="$TASK_DIR/step-2-ratelimit.md"
 RESULT="$TASK_DIR/step-2-ratelimit.result.md"
 SETTINGS="$WTROOT/_settings-s2.json"     # outside .dev/ and outside every worktree, read-only
 MODE="auto"                              # from ## Environment: auto, or acceptEdits as the fallback
-CMD="ORCH_RESULT='$RESULT' claude 'Read $BRIEF and execute it exactly as written.' --model opus --permission-mode $MODE --settings '$SETTINGS' --add-dir '$ROOT/.dev'; exit 0"
+CMD="ORCH_RESULT='$RESULT' claude 'Read $BRIEF and execute it exactly as written.' --model opus --effort high --permission-mode $MODE --settings '$SETTINGS' --add-dir '$ROOT/.dev'; exit 0"
 ```
 
 Every path in `CMD` must be absolute. The Task Agent starts in `DIR`, and
@@ -180,9 +180,11 @@ from `ROOT` (for example `graphify-out/`), add that directory with another
 several paths and would swallow a prompt placed after it. With worktrees
 off, `DIR="$ROOT"` and `--add-dir` is not needed.
 
-`--model opus` runs the Task Agent on the latest Opus. Its Research
-Sub-agents and scouts get Sonnet and Haiku from their own agent definitions
-(`references/models.md`), so nothing else goes on the command line.
+`--model opus --effort high` runs the Task Agent on the latest Opus at high
+effort (the default for current models is `medium`). Its Research
+Sub-agents and scouts get their model and effort from their own agent
+definitions (`references/models.md`), so nothing else goes on the command
+line.
 
 | Terminal | Command |
 | --- | --- |
@@ -193,7 +195,7 @@ Sub-agents and scouts get Sonnet and Haiku from their own agent definitions
 | iTerm2 | AppleScript snippet below |
 | macOS Terminal | AppleScript snippet below |
 | WSL (Windows Terminal) | `SEMI='\;'; wt.exe -w 0 new-tab --title "$NAME" wsl.exe -d "$WSL_DISTRO_NAME" --cd "$DIR" -- bash -lc "${CMD//;/$SEMI}"` (`wt.exe` splits its own commands on `;`, so every `;` in `CMD` is passed as `\;`; the `SEMI` variable is needed because bash drops a literal `\;` in the replacement) |
-| Windows Terminal (native) | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --permission-mode <MODE> --settings '<SETTINGS>' --add-dir '<ROOT>/.dev'"` (all paths absolute; no `-NoExit`; the tab does not close by itself, see 3.1) |
+| Windows Terminal (native) | `wt -w 0 new-tab --title "$NAME" -d "$DIR" pwsh -Command "$env:ORCH_RESULT='<RESULT>'; claude '<prompt>' --model opus --effort high --permission-mode <MODE> --settings '<SETTINGS>' --add-dir '<ROOT>/.dev'"` (all paths absolute; no `-NoExit`; the tab does not close by itself, see 3.1) |
 | Konsole | `konsole --new-tab --workdir "$DIR" -p tabtitle="$NAME" -e sh -c "$CMD"` |
 | GNOME Terminal | `gnome-terminal --tab --title="$NAME" --working-directory="$DIR" -- sh -c "$CMD"` |
 | Alacritty | `alacritty msg create-window --working-directory "$DIR" --title "$NAME" -e sh -c "$CMD"` (falls back to `alacritty --title ... -e ...`) |
