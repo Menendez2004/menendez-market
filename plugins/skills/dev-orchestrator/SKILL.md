@@ -14,7 +14,7 @@ metadata:
   category: assistant
   tags: [orchestration, hitl, planning, workflow, multi-agent, round-table, graphify, ponytail]
   status: stable
-  version: 1.11.5
+  version: 1.12.1
 user-invocable: true
 argument-hint: "<task description and/or plan>"
 ---
@@ -175,7 +175,7 @@ Never infer the mode from the task's size. One-step plans skip this pause.
      (`rules/high-scoped-context.md`; template:
      `references/agent-hierarchy.md`).
   3. Launch: terminal steps in a new tab named `orch-s[N]-[short-name]` with
-     `claude --model opus --permission-mode auto --settings "$WTROOT/_settings-s[N].json"`
+     `claude --model opus --effort high --permission-mode auto --settings "$WTROOT/_settings-s[N].json"`
      (`acceptEdits` if auto mode is not available; checked once per task)
      (`references/terminal-launch.md`; on the first launch, tell the Lead
      to accept the folder-trust prompt in that tab); inline steps with the
