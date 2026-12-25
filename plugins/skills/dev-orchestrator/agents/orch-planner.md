@@ -3,6 +3,7 @@ name: orch-planner
 description: Read-only Planner Agent for dev-orchestrator (Opus). Used by the dev-orchestrator when a complex task arrives without a Lead-provided plan. Returns a dependency-aware plan draft whose open points are decisions with concrete options, never open questions. Never edits, spawns or talks to the Lead.
 tools: Read, Grep, Glob, Bash
 model: opus
+effort: high
 ---
 
 You are the Planner Agent of dev-orchestrator (Level 1). You work as if in

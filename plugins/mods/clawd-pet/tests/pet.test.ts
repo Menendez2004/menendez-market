@@ -585,3 +585,20 @@ test('helpers leave when the session ends', async ($, on) => {
   await clock.advance(250)
   expect(await helperShown()).toBe(false)
 })
+
+// Hidden, the timer skips its ticks; shown again, the first tick catches up.
+test('a hidden Clawd skips its ticks and catches up when shown again', async ($, on) => {
+  const clock = mock.clock(on)
+  await start($, on)
+  const pet = (args: string) =>
+    ($.command as any).run({ command: 'pet', args, origin: { kind: 'composer' }, presentation: {} }) as Promise<{ text?: string }>
+
+  expect((await pet('')).text).toContain('went home')
+  await clock.advance(61_000)
+  expect((await pet('')).text).toContain('is back')
+  await clock.advance(250)
+
+  const ui = await $.ui.mount({ plugin: 'clawd-pet', surface: 'terminal', ...CORNER } as never)
+  expect(await texts(ui as never, /Zzz/)).toBeDefined()
+  await ui.unmount()
+})

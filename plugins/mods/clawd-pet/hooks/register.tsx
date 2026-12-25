@@ -477,6 +477,12 @@ export const register: Register = (on, options) => {
 
     ticker?.cancel()
     ticker = $.clock.every(TICK_MS, async () => {
+      // Hidden, nothing is drawn: skip the whole tick (mood, plan mode and
+      // frames), so a hidden Clawd costs one state read four times a second.
+      // The first tick after /pet shows it again catches everything up.
+      if (await read($, isHidden)) {
+        return
+      }
       // Shift+Tab: the footer is the first to show the mode changed. Its word
       // is recorded once each time it changes; it only switches plan mode off
       // once it has been seen saying it is on, so a footer that never shows
@@ -487,10 +493,6 @@ export const register: Register = (on, options) => {
       }
       const current = await moodNow($, c)
       await setMood($, current)
-      // Hidden, nothing draws the frames: skip them, so no redraw is asked.
-      if (await read($, isHidden)) {
-        return
-      }
       if ((await read($, frame)) % 2 === 0) {
         // Working, the laptop comes out; knocked out, it stays where it was;
         // otherwise (planning included) it goes back behind Clawd's back.

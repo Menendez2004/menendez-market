@@ -1,16 +1,13 @@
 ---
 name: unit-test-generator
 description: >-
-  Generate strict, isolated, high-value unit tests for a function, class,
-  module or endpoint handler, following the repository's own test runner,
-  mocking library and factories. Test data comes from Faker or the repo's
-  existing factories, never from hand-written dummy objects; collaborators are
-  mocked with the repo's mocking framework, never with hand-rolled fakes.
-  Covers happy paths, invalid input, boundaries and error paths with the AAA
-  pattern and seeded, deterministic data, and requires at least 90%
-  line, statement, branch and function coverage on the unit under test. Trigger on "write unit tests for",
-  "generate tests", "add test coverage", "cover this with tests", "refactor
-  these tests", or /unit-test-generator.
+  Generate strict, isolated unit tests that follow the repo's own runner,
+  mocking library and factories: Faker or factory data, mocked
+  collaborators, seeded deterministic data, AAA, happy paths, branches,
+  invalid input, boundaries and errors, with at least 90% coverage on the
+  unit under test. Trigger on "write unit tests for", "generate tests", "add
+  test coverage", "cover this with tests", "refactor these tests", or /unit-
+  test-generator.
 user-invocable: true
 argument-hint: "<file, function, class or module to test>"
 allowed-tools: Read Glob Grep Edit Write Bash
@@ -233,64 +230,8 @@ command in your report and mark coverage as "not measured (tests not run)". Work
 - [ ] Mocks reset between tests; no test depends on another's order.
 - [ ] No production file changed.
 
-## Examples
+## Examples and Troubleshooting
 
-- **Generate:** "Write unit tests for `src/services/order-service.ts`" →
-  Mode A detects pnpm + Vitest + `vi.mock` + `@faker-js/faker`, reuses
-  `test/factories/order.ts`, writes `order-service.test.ts` with 9 cases and
-  runs only that file with `pnpm exec vitest run`.
-- **Fill gaps:** "Our `pricing.py` tests miss the discount branches" →
-  Mode B maps existing cases, adds the 4 missing branch tests using the
-  existing `factory_boy` factories.
-- **Refactor:** "Clean up `user.test.js`, it is full of hardcoded users" →
-  Mode C replaces the literals with a `userFactory`, moves shared state into
-  `beforeEach`, and keeps all 12 assertions.
-
-### Positive Trigger
-
-User: "Add unit tests for the `calculateInvoice` function."
-
-### Non-Trigger
-
-User: "Run the QA agents against this PR." (use qa-orchestrator)
-User: "Write an end-to-end Playwright test for checkout." (not a unit test)
-
-## Troubleshooting
-
-- Error: Cannot tell which package manager the project uses
-- Cause: No `packageManager` field, no lockfile, nothing in docs or CI
-- Solution: Ask the user which one to use (suggest pnpm); never fall back
-  to npm
-- Expected behavior: Every command uses the package manager the user names
-
-- Error: Coverage stays below 90% after covering every case
-- Cause: The remaining lines are dead code or defensive branches with no
-  seam to reach them from a unit test
-- Solution: Report coverage per metric and each uncovered `file:line` with
-  the reason, suggest the minimal production change, and ask the user; do
-  not add ignore markers or assertion-free tests
-- Expected behavior: The user decides whether to change the code or accept
-  the gap
-
-- Error: No fake-data library or factories in the project
-- Cause: The repo never adopted one
-- Solution: Ask the user to approve adding the standard library for the
-  stack (`references/tooling-matrix.md`) as a dev dependency; do not fall
-  back to hand-written data
-- Expected behavior: Data comes from the approved library or the user
-  provides another source
-
-- Error: The unit cannot be isolated (instantiates its own dependencies,
-  reads globals, calls `new Date()` directly)
-- Cause: The production code has no seam for injection
-- Solution: Use the framework's module mocking or fake timers; if there is
-  no seam at all, report it and suggest the minimal refactor, but do not
-  make it yourself
-- Expected behavior: The test isolates the unit without changing it
-
-- Error: A new test fails against the current code
-- Cause: Either the test is wrong or the code has a bug
-- Solution: Re-read the unit and the test; if the test is right, report it
-  under "Suspected bugs" and ask the user whether to fix the code or keep
-  the test as a failing reproduction — never weaken, skip or delete it
-- Expected behavior: The user decides how to handle the bug
+Worked examples and fixes for common errors are in
+`references/examples-and-troubleshooting.md`. Read it when the request does
+not clearly match a mode, or when a step fails.
